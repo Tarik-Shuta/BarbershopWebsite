@@ -1,24 +1,27 @@
 import Harun from "../assets/Harun.png"
+import Kenan from "../assets/kenan.jpg"
+import Ajdin from "../assets/ajdin.jpg"
+
 const barbers = [
     {
         name: "Harun",
         role: "Barber",
-        description: "",
+        description: "Vlasnik",
         image: Harun,
         imagePosition: "object-[center_35%]",
     },
     {
-        name: "Keno",
+        name: "Kenan",
         role: "Barber",
         description: "",
-        image: "",
+        image: Kenan,
         imagePosition: "object-[center_35%]",
     },
     {
         name: "Ajdin",
         role: "Barber",
-        description: "Kratak opis stila",
-        image: "",
+        description: "",
+        image: Ajdin,
         imagePosition: "object-[center_35%]",
     },
 ];

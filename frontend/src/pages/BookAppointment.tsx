@@ -2,15 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, getSession } from "../lib/session.ts";
 
-const barbers = ["Harun", "Keno", "Ajdin"];
-const services = [
-  "Šišanje",
-  "Šišanje + brada",
-  "Brada",
-  "Pranje kose",
-  "Vosak",
-  "Urban Classic",
-];
+import { SERVICES } from "../lib/shopConfig.ts";
 const slots = Array.from(
   { length: 20 },
   (_, index) =>
@@ -44,7 +36,10 @@ function nextDate(date: string) {
 export default function BookAppointment() {
   const session = getSession();
   const [barber, setBarber] = useState("");
-  const [service, setService] = useState(services[0]);
+  const [service, setService] = useState<string>(SERVICES[0]);
+  const [barbers, setBarbers] = useState<string[]>([]);
+  const [barbersLoading, setBarbersLoading] = useState(true);
+  const [barbersError, setBarbersError] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
@@ -55,6 +50,17 @@ export default function BookAppointment() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void api("/barbers").then(async response => {
+      const result = await response.json() as { barbers?: string[] };
+      if (!response.ok) throw new Error();
+      if (active) setBarbers(result.barbers ?? []);
+    }).catch(() => { if (active) setBarbersError("Barbere nije moguće učitati. Pokušajte ponovo."); })
+      .finally(() => { if (active) setBarbersLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -167,6 +173,7 @@ export default function BookAppointment() {
                 <select
                   className={input}
                   required
+                  disabled={barbersLoading || Boolean(barbersError) || barbers.length === 0}
                   value={barber}
                   onChange={(e) => {
                     setBarber(e.target.value);
@@ -175,12 +182,13 @@ export default function BookAppointment() {
                   }}
                 >
                   <option value="" disabled>
-                    Odaberite barbera
+                    {barbersLoading ? "Učitavanje barbera…" : barbersError ? "Barberi nisu dostupni" : "Odaberite barbera"}
                   </option>
                   {barbers.map((name) => (
                     <option key={name}>{name}</option>
                   ))}
                 </select>
+                {barbersError && <span role="alert" className="mt-2 block text-rose-300">{barbersError}</span>}
               </label>
               <label className="block text-sm text-white/80">
                 Usluga
@@ -189,7 +197,7 @@ export default function BookAppointment() {
                   value={service}
                   onChange={(e) => setService(e.target.value)}
                 >
-                  {services.map((name) => (
+                  {SERVICES.map((name) => (
                     <option key={name}>{name}</option>
                   ))}
                 </select>

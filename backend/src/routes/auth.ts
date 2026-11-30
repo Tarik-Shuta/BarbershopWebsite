@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { clearAuthCookie, createToken, hashPassword, optionalAuth, requireAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
-import { limitLoginAttempts } from "../lib/loginRateLimit.js";
+import { limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
 import { prisma } from "../lib/prisma.js";
 
 const credentialsSchema = z.object({
@@ -31,7 +31,7 @@ function sendAuthResponse(user: AuthenticatedUser, request: import("express").Re
 
 export const authRouter = Router();
 
-authRouter.post("/register", async (request, response) => {
+authRouter.post("/register", limitRegistrationAttempts, async (request, response) => {
   const parsed = registerSchema.safeParse(request.body);
   if (!parsed.success) {
     response.status(400).json({ error: "Invalid registration details", details: parsed.error.issues });
@@ -71,7 +71,8 @@ authRouter.post("/login", limitLoginAttempts, async (request, response) => {
     where: { email: parsed.data.email },
     select: { ...publicUserFields, passwordHash: true },
   });
-  if (!account || !(await verifyPassword(parsed.data.password, account.passwordHash))) {
+  const passwordMatches = await verifyPassword(parsed.data.password, account?.passwordHash ?? "unknown-user-dummy-salt:");
+  if (!account || !passwordMatches) {
     response.status(401).json({ error: "Invalid email or password" });
     return;
   }

@@ -8,20 +8,17 @@ import express, {
 import { authRouter } from "./routes/auth.js";
 import { bookingsRouter } from "./routes/bookings.js";
 import { prisma } from "./lib/prisma.js";
+import { getFrontendUrls } from "./lib/config.js";
 
 const app = express();
 
 // The hosted service terminates HTTPS at its reverse proxy. Trust its forwarded
 // protocol so request.secure reflects the original browser connection.
-app.set("trust proxy", 1);
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? "1");
+if (!Number.isInteger(proxyHops) || proxyHops < 0) throw new Error("TRUST_PROXY_HOPS must be a non-negative integer");
+app.set("trust proxy", proxyHops);
 
-const frontendUrls = (
-    process.env.FRONTEND_URL ??
-    "http://localhost:5173,https://urban-barbershop.onrender.com"
-)
-    .split(",")
-    .map((url) => url.trim())
-    .filter(Boolean);
+const frontendUrls = getFrontendUrls();
 
 app.use(
     cors({
@@ -38,7 +35,7 @@ app.use(
           return;
         }
 
-        callback(new Error(`CORS blocked origin: ${origin}`));
+        callback(new Error("Origin not allowed"));
       },
       credentials: true,
     })
@@ -76,6 +73,14 @@ app.get("/health", async (_request: Request, response: Response) => {
 });
 
 app.use("/api/auth", authRouter);
+app.get("/api/barbers", async (_request: Request, response: Response) => {
+  const users = await prisma.user.findMany({
+    where: { role: "BARBER", barberName: { not: null } },
+    select: { barberName: true },
+    orderBy: { barberName: "asc" },
+  });
+  response.json({ barbers: users.map(({ barberName }) => barberName).filter((name): name is string => name !== null) });
+});
 app.use("/api/bookings", bookingsRouter);
 
 // 404 handler
@@ -111,6 +116,11 @@ app.use(
         response.status(413).json({
           error: "Request body too large",
         });
+        return;
+      }
+
+      if (error instanceof Error && error.message === "Origin not allowed") {
+        response.status(403).json({ error: "Origin not allowed" });
         return;
       }
 

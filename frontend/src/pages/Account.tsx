@@ -183,8 +183,8 @@ export default function Account() {
                           name="password"
                           type="password"
                           autoComplete="new-password"
-                          minLength={8}
-                          placeholder="Najmanje 8 znakova"
+                          minLength={6}
+                          placeholder="Najmanje 6 znakova"
                           required
                       />
                     </label>
@@ -210,7 +210,7 @@ export default function Account() {
                           name="password"
                           type="password"
                           autoComplete="current-password"
-                          minLength={8}
+                          minLength={6}
                           placeholder="••••••••"
                           required
                       />

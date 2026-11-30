@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireBarber } from "../lib/auth.js";
 import { isValidBookingSlot } from "../lib/slots.js";
+import { SERVICES } from "../lib/shopConfig.js";
 
 export const createBookingSchema = z.object({
   barber: z.string().trim().min(1).max(100),
@@ -20,6 +21,8 @@ bookingsRouter.get("/availability", async (request, response) => {
   if (!parsed.success) { response.status(400).json({ error: "Choose a barber and date" }); return; }
   const dayStart = new Date(parsed.data.from);
   const dayEnd = new Date(parsed.data.to);
+  const barberExists = await prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } });
+  if (!barberExists) { response.status(400).json({ error: "Choose a valid barber" }); return; }
   const bookings = await prisma.booking.findMany({
     where: { barber: parsed.data.barber, startsAt: { gte: dayStart, lt: dayEnd }, status: { in: ["PENDING", "CONFIRMED"] } },
     select: { startsAt: true },
@@ -34,6 +37,12 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
     response.status(400).json({ error: "Invalid booking details", details: parsed.error.issues });
     return;
   }
+
+  const [barberExists, validService] = await Promise.all([
+    prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } }),
+    Promise.resolve((SERVICES as readonly string[]).includes(parsed.data.service)),
+  ]);
+  if (!barberExists || !validService) { response.status(400).json({ error: "Invalid booking details" }); return; }
 
   const startsAt = new Date(parsed.data.startsAt);
   if (!isValidBookingSlot(startsAt)) {
@@ -103,6 +112,10 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
   const parsed = barberBookingSchema.safeParse(request.body);
   if (!parsed.success) {
     response.status(400).json({ error: "Invalid booking details", details: parsed.error.issues });
+    return;
+  }
+  if (!(SERVICES as readonly string[]).includes(parsed.data.service)) {
+    response.status(400).json({ error: "Invalid booking details" });
     return;
   }
   const barber = request.user!.barberName!;

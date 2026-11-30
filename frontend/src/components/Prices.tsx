@@ -3,15 +3,10 @@ import haircut1 from "../assets/Haircut1.png"
 import haircut2 from "../assets/Haircut2.png"
 import haircut3 from "../assets/Haircut3.png"
 import haircut4 from "../assets/Haircut4.png"
+import { SERVICES } from "../lib/shopConfig.ts";
 
-const services = [
-    { name: "Šišanje", price: "20 KM" },
-    { name: "Šišanje + brada", price: "25 / 30 KM" },
-    { name: "Brada", price: "10 KM" },
-    { name: "Pranje kose", price: "5 KM" },
-    { name: "Vosak", price: "5 / 10 KM" },
-    { name: "Urban Classic", price: "50 KM" },
-];
+const servicePrices = ["20 KM", "25 / 30 KM", "10 KM", "5 KM", "5 / 10 KM", "50 KM"];
+const services = SERVICES.map((name, index) => ({ name, price: servicePrices[index] }));
 
 const haircutImages = [
     {

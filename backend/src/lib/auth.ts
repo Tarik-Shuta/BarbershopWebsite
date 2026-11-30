@@ -2,6 +2,7 @@ import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } fr
 import { promisify } from "node:util";
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "./prisma.js";
+import { getFrontendUrls } from "./config.js";
 
 const scrypt = promisify(scryptCallback);
 const tokenSecret = process.env.AUTH_SECRET ?? (process.env.NODE_ENV === "production" ? "" : "development-only-secret-change-me");
@@ -84,8 +85,7 @@ export async function requireAuth(request: Request, response: Response, next: Ne
 
   if (!bearerToken && cookieToken && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     const origin = request.header("origin");
-    const allowedOrigins = (process.env.FRONTEND_URL ?? "http://localhost:5173,https://urban-barbershop.onrender.com")
-      .split(",").map((value) => value.trim()).filter(Boolean);
+    const allowedOrigins = getFrontendUrls();
     if (!origin || !allowedOrigins.includes(origin)) {
       response.status(403).json({ error: "Request origin is not allowed" });
       return;

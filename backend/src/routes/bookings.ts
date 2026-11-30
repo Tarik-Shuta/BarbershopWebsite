@@ -95,6 +95,43 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   response.status(201).json({ booking });
 });
 
+const barberBookingSchema = createBookingSchema.omit({ barber: true }).extend({
+  name: z.string().trim().min(1).max(100),
+  phone: z.string().trim().min(1).max(30),
+});
+
+bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request, response) => {
+  const parsed = barberBookingSchema.safeParse(request.body);
+  if (!parsed.success) {
+    response.status(400).json({ error: "Invalid booking details", details: parsed.error.issues });
+    return;
+  }
+  const barber = request.user!.barberName!;
+  const startsAt = new Date(parsed.data.startsAt);
+  const hours = Number(parsed.data.startsAt.slice(11, 13));
+  const minutes = Number(parsed.data.startsAt.slice(14, 16));
+  if (startsAt <= new Date() || hours < 10 || hours >= 20 || minutes % 30 !== 0) {
+    response.status(400).json({ error: "Choose a future 30-minute slot between 10:00 and 20:00" });
+    return;
+  }
+  const booking = await prisma.$transaction(async (transaction) => {
+    const lockKey = JSON.stringify([barber, startsAt.toISOString()]);
+    await transaction.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) SELECT 1 FROM lock`;
+    const conflict = await transaction.booking.findFirst({
+      where: { barber, startsAt, status: { in: ["PENDING", "CONFIRMED"] } }, select: { id: true },
+    });
+    if (conflict) return null;
+    return transaction.booking.create({
+      data: { name: parsed.data.name, phone: parsed.data.phone, barber, service: parsed.data.service, startsAt, notes: parsed.data.notes ?? null, status: "CONFIRMED" },
+    });
+  });
+  if (!booking) {
+    response.status(409).json({ error: "That slot has just been booked. Please choose another." });
+    return;
+  }
+  response.status(201).json({ booking });
+});
+
 bookingsRouter.get("/mine", requireAuth, async (request, response) => {
   const bookings = await prisma.booking.findMany({ where: { userId: request.user!.id }, orderBy: { startsAt: "asc" } });
   response.json({ bookings });

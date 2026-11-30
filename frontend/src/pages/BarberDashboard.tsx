@@ -27,6 +27,16 @@ const calendarDate = (value: string) =>
 const dateInput = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
+const services = ["Šišanje", "Šišanje + brada", "Brada", "Pranje kose", "Vosak", "Urban Classic"];
+const slots = Array.from({ length: 20 }, (_, index) => `${String(10 + Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`);
+function localDateTime(date: string, time: string) {
+  const value = new Date(`${date}T${time}:00`);
+  const offset = -value.getTimezoneOffset();
+  const sign = offset >= 0 ? "+" : "-";
+  const abs = Math.abs(offset);
+  return `${date}T${time}:00${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+}
+
 function dateRange(value: string) {
   const start = new Date(`${value}T00:00:00`);
   const end = new Date(start);
@@ -51,6 +61,40 @@ export default function BarberDashboard() {
   const [history, setHistory] = useState<Booking[]>([]);
   const [scheduleDate, setScheduleDate] = useState(dateInput(new Date()));
   const [error, setError] = useState("");
+  const [showManualForm, setShowManualForm] = useState(false);
+  const [manualName, setManualName] = useState("");
+  const [manualPhone, setManualPhone] = useState("");
+  const [manualService, setManualService] = useState(services[0]);
+  const [manualDate, setManualDate] = useState(dateInput(new Date()));
+  const [manualTime, setManualTime] = useState("");
+  const [manualBooked, setManualBooked] = useState<string[]>([]);
+  const [manualBusy, setManualBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const range = dateRange(manualDate);
+    void api(`/bookings/availability?barber=${encodeURIComponent(session?.user.barberName ?? "")}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`)
+      .then(async response => {
+        const result = await response.json() as { booked?: string[] };
+        if (active) setManualBooked(result.booked ?? []);
+      }).catch(() => { if (active) setManualBooked([]); });
+    return () => { active = false; };
+  }, [manualDate, session?.user.barberName]);
+
+  async function createManualBooking(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    if (!manualTime) { setError("Odaberite slobodan termin."); return; }
+    setManualBusy(true);
+    try {
+      const response = await api("/bookings/for-customer", { method: "POST", body: JSON.stringify({ name: manualName, phone: manualPhone, service: manualService, startsAt: localDateTime(manualDate, manualTime) }) });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) { setError(result.error ?? "Termin nije moguće rezervisati."); return; }
+      setShowManualForm(false); setManualName(""); setManualPhone(""); setManualTime("");
+      const [queue, daily, past] = await Promise.all([fetchQueue(), fetchSchedule(), fetchHistory()]);
+      setBookings(queue); setSchedule(daily); setHistory(past);
+    } catch { setError("Nije moguće povezati se sa serverom."); }
+    finally { setManualBusy(false); }
+  }
 
   const fetchQueue = useCallback(async () => {
     const response = await api("/bookings/queue");
@@ -201,14 +245,17 @@ export default function BarberDashboard() {
               {session.user.barberName} · budući zahtjevi i današnji termini
             </p>
           </div>
-          <button
-            className="text-sm text-cyan-300"
-            onClick={() => {
-              void logout().finally(() => navigate("/account"));
-            }}
-          >
-            Odjava
-          </button>
+          <div className="flex flex-col items-end gap-3">
+            <button type="button" onClick={() => setShowManualForm(value => !value)} className="rounded-full bg-cyan-400 px-2 py-1 font-semibold text-[#071c33]">Rezerviši za klijenta</button>
+            <button
+              className="text-sm text-cyan-300"
+              onClick={() => {
+                void logout().finally(() => navigate("/account"));
+              }}
+            >
+              Odjava
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -216,6 +263,17 @@ export default function BarberDashboard() {
             {error}
           </p>
         )}
+
+        {showManualForm && <div className="mt-6">
+          {showManualForm && <form onSubmit={createManualBooking} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/3 p-5 sm:grid-cols-2">
+            <label className="text-sm text-white/70">Ime i prezime<input required maxLength={100} value={manualName} onChange={e => setManualName(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
+            <label className="text-sm text-white/70">Telefon<input required maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
+            <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{services.map(service => <option key={service}>{service}</option>)}</select></label>
+            <label className="text-sm text-white/70">Datum<input required type="date" min={dateInput(new Date())} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
+            <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">Odaberite vrijeme</option>{slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
+            <button disabled={manualBusy} className="rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>
+          </form>}
+        </div>}
 
         <section className="mt-8 rounded-2xl border border-white/10 bg-white/3 p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">

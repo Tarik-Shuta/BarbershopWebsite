@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireBarber } from "../lib/auth.js";
+import { isValidBookingSlot } from "../lib/slots.js";
 
 export const createBookingSchema = z.object({
   barber: z.string().trim().min(1).max(100),
@@ -35,9 +36,7 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   }
 
   const startsAt = new Date(parsed.data.startsAt);
-  const hours = Number(parsed.data.startsAt.slice(11, 13));
-  const minutes = Number(parsed.data.startsAt.slice(14, 16));
-  if (startsAt <= new Date() || hours < 10 || hours >= 20 || minutes % 30 !== 0) {
+  if (!isValidBookingSlot(startsAt)) {
     response.status(400).json({ error: "Choose a future 30-minute slot between 10:00 and 20:00" });
     return;
   }
@@ -108,9 +107,7 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
   }
   const barber = request.user!.barberName!;
   const startsAt = new Date(parsed.data.startsAt);
-  const hours = Number(parsed.data.startsAt.slice(11, 13));
-  const minutes = Number(parsed.data.startsAt.slice(14, 16));
-  if (startsAt <= new Date() || hours < 10 || hours >= 20 || minutes % 30 !== 0) {
+  if (!isValidBookingSlot(startsAt)) {
     response.status(400).json({ error: "Choose a future 30-minute slot between 10:00 and 20:00" });
     return;
   }
@@ -188,9 +185,17 @@ bookingsRouter.patch("/:id/decision", requireAuth, requireBarber, async (request
   if (!parsed.success) { response.status(400).json({ error: "Choose accept or decline" }); return; }
   const bookingId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
   if (!bookingId) { response.status(404).json({ error: "Booking not found" }); return; }
-  const booking = await prisma.booking.findFirst({ where: { id: bookingId, barber: request.user!.barberName! } });
-  if (!booking) { response.status(404).json({ error: "Booking not found" }); return; }
-  if (booking.status !== "PENDING") { response.status(409).json({ error: "This booking has already been decided" }); return; }
-  const updated = await prisma.booking.update({ where: { id: booking.id }, data: { status: parsed.data.status } });
+  const barber = request.user!.barberName!;
+  const result = await prisma.booking.updateMany({
+    where: { id: bookingId, barber, status: "PENDING" },
+    data: { status: parsed.data.status },
+  });
+  if (result.count === 0) {
+    const booking = await prisma.booking.findFirst({ where: { id: bookingId, barber }, select: { id: true } });
+    if (!booking) { response.status(404).json({ error: "Booking not found" }); return; }
+    response.status(409).json({ error: "This booking has already been decided" });
+    return;
+  }
+  const updated = await prisma.booking.findUnique({ where: { id: bookingId } });
   response.json({ booking: updated });
 });

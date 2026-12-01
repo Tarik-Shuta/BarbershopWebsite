@@ -15,17 +15,9 @@ const apiUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:300
 type Session = { user: SessionUser };
 
 function readStoredSession(): Session | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const stored = JSON.parse(localStorage.getItem("urban-session") ?? "null") as
-      | { user?: SessionUser; token?: string }
-      | null;
-    if (!stored?.user) return null;
-    if (stored.token) localStorage.setItem("urban-session", JSON.stringify({ user: stored.user }));
-    return { user: stored.user };
-  } catch {
-    return null;
-  }
+  // The HttpOnly auth cookie is the sole source of credentials. UI session
+  // data is hydrated from /auth/me and kept in memory only.
+  return null;
 }
 
 let sessionSnapshot = readStoredSession();
@@ -42,23 +34,12 @@ export const subscribeToSession = (listener: () => void) => {
   return () => sessionListeners.delete(listener);
 };
 
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (event) => {
-    if (event.key === "urban-session") {
-      sessionSnapshot = readStoredSession();
-      notifySessionChange();
-    }
-  });
-}
-
 export const saveSession = (user: SessionUser) => {
-  localStorage.setItem("urban-session", JSON.stringify({ user }));
   sessionSnapshot = { user };
   notifySessionChange();
 };
 
 export const clearSession = () => {
-  localStorage.removeItem("urban-session");
   sessionSnapshot = null;
   notifySessionChange();
 };

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Lenis from 'lenis'
 import Logo from '../assets/Urban.png'
-import { api, clearSession, getSession, logout, saveSession, subscribeToSession, type SessionUser } from '../lib/session.ts'
+import { api, clearSession, getSnapshot, logout, markSessionReady, saveSession, useSession, type SessionUser } from '../lib/session.ts'
 import { scrollToHomeSection, setHomeLenis } from '../lib/smoothScroll.ts'
 
 const navItems = [
@@ -26,7 +26,7 @@ function scrollToSectionWithOffset(id: string) {
 export default function Layout() {
     const [menuOpen, setMenuOpen] = useState(false)
     const [activeSection, setActiveSection] = useState('')
-    const session = useSyncExternalStore(subscribeToSession, getSession, () => null)
+    const session = useSession()
     const pendingSectionId = useRef<string | null>(null)
     const navigate = useNavigate()
     const location = useLocation()
@@ -45,24 +45,25 @@ export default function Layout() {
 
     useEffect(() => {
         let active = true
-        const sessionAtRequestStart = getSession()
+        const sessionAtRequestStart = getSnapshot()
         void api('/auth/me')
             .then(async (response) => {
-                if (!active || getSession() !== sessionAtRequestStart) return
+                if (!active || getSnapshot() !== sessionAtRequestStart) return
                 if (!response.ok) {
                     clearSession()
                     return
                 }
                 const result = await response.json() as { user: SessionUser | null }
-                if (!active || getSession() !== sessionAtRequestStart) return
+                if (!active || getSnapshot() !== sessionAtRequestStart) return
                 if (result.user) saveSession(result.user)
                 else clearSession()
             })
             .catch(() => {
-                if (active && getSession() === sessionAtRequestStart) {
+                if (active && getSnapshot() === sessionAtRequestStart) {
                     clearSession()
                 }
             })
+            .finally(() => { if (active) markSessionReady() })
         return () => { active = false }
     }, [])
 
@@ -286,7 +287,7 @@ export default function Layout() {
         </span>
                     </Link>
 
-                        {session ? <>
+                        {session.user ? <>
                             <Link to={session.user.role === 'BARBER' ? '/barber' : '/profile'} className="text-sm text-white/75 hover:text-white">
                                 {session.user.role === 'BARBER' ? 'Dashboard' : 'Profil'}
                             </Link>
@@ -397,7 +398,7 @@ export default function Layout() {
                         >
                             Zakaži termin
                         </Link>
-                        {session ? <><Link to={session.user.role === 'BARBER' ? '/barber' : '/profile'} onClick={() => setMenuOpen(false)} className="mt-4 py-3 text-sm text-white/70">{session.user.role === 'BARBER' ? 'Dashboard' : 'Profil'}</Link><button onClick={() => { void logout().finally(() => { setMenuOpen(false); navigate('/') }) }} className="py-3 text-left text-sm text-white/70">Odjava</button></> : <Link to="/account" onClick={() => setMenuOpen(false)} className="mt-4 py-3 text-sm text-white/70">Prijava / Registracija</Link>}
+                        {session.user ? <><Link to={session.user.role === 'BARBER' ? '/barber' : '/profile'} onClick={() => setMenuOpen(false)} className="mt-4 py-3 text-sm text-white/70">{session.user.role === 'BARBER' ? 'Dashboard' : 'Profil'}</Link><button onClick={() => { void logout().finally(() => { setMenuOpen(false); navigate('/') }) }} className="py-3 text-left text-sm text-white/70">Odjava</button></> : <Link to="/account" onClick={() => setMenuOpen(false)} className="mt-4 py-3 text-sm text-white/70">Prijava / Registracija</Link>}
                     </div>
                 </div>
             </header>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, getSession } from "../lib/session.ts";
+import { api, useSession } from "../lib/session.ts";
 
 import { SERVICES } from "../lib/shopConfig.ts";
 const slots = Array.from(
@@ -34,7 +34,7 @@ function nextDate(date: string) {
 }
 
 export default function BookAppointment() {
-  const session = getSession();
+  const session = useSession();
   const [barber, setBarber] = useState("");
   const [service, setService] = useState<string>(SERVICES[0]);
   const [barbers, setBarbers] = useState<string[]>([]);
@@ -93,7 +93,7 @@ export default function BookAppointment() {
     setError("");
     setConfirmation("");
 
-    if (!session) {
+    if (!session.user) {
       setError("Prijavite se ili napravite račun prije rezervacije.");
       return;
     }
@@ -132,6 +132,8 @@ export default function BookAppointment() {
     }
   }
 
+  if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+
   const input =
     "mt-2 w-full rounded-lg border border-white/15 bg-[#071c33] px-4 py-3 text-base text-white outline-none focus:border-cyan-300";
 
@@ -154,7 +156,7 @@ export default function BookAppointment() {
           </p>
         </div>
 
-        {!session ? (
+        {!session.user ? (
           <div className="mt-8 rounded-xl border border-white/10 p-5 text-white/70">
             Za rezervaciju se prvo{" "}
             <Link className="text-cyan-300" to="/account">

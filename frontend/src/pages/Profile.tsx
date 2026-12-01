@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, getSession } from "../lib/session.ts";
+import { api, useSession } from "../lib/session.ts";
 
 type Booking = {
   id: string;
@@ -103,9 +103,9 @@ function Message({ children }: { children: ReactNode }) {
 }
 
 export default function Profile() {
-  const session = getSession();
-  const userId = session?.user.id;
-  const userRole = session?.user.role;
+  const session = useSession();
+  const userId = session.user?.id;
+  const userRole = session.user?.role;
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,6 +113,7 @@ export default function Profile() {
   const [now] = useState(() => Date.now());
 
   useEffect(() => {
+    if (!session.ready) return;
     if (!userId) {
       navigate("/account", { replace: true });
       return;
@@ -122,19 +123,22 @@ export default function Profile() {
       return;
     }
 
+    let active = true;
     void api("/bookings/mine")
         .then(async (response) => {
           const result = await response.json() as { error?: string; bookings?: Booking[] };
           if (!response.ok) throw new Error(result.error ?? "Profil trenutno nije moguće učitati.");
-          setBookings(result.bookings ?? []);
+          if (active) setBookings(result.bookings ?? []);
         })
         .catch((cause: unknown) => {
-          setError(cause instanceof Error ? cause.message : "Profil trenutno nije moguće učitati.");
+          if (active) setError(cause instanceof Error ? cause.message : "Profil trenutno nije moguće učitati.");
         })
-        .finally(() => setLoading(false));
-  }, [navigate, userId, userRole]);
+        .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [navigate, session.ready, userId, userRole]);
 
-  if (!session || session.user.role === "BARBER") return null;
+  if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+  if (!session.user || session.user.role === "BARBER") return null;
 
   const pastHaircuts = bookings
       .filter((booking) => booking.status === "CONFIRMED" && new Date(booking.startsAt).getTime() <= now)

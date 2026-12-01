@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 export type SessionUser = {
   id: string;
   name: string;
@@ -12,22 +14,19 @@ const apiUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:300
   .replace(/\/+$/, "")
   .replace(/\/api$/i, "");
 
-type Session = { user: SessionUser };
-
-function readStoredSession(): Session | null {
-  // The HttpOnly auth cookie is the sole source of credentials. UI session
-  // data is hydrated from /auth/me and kept in memory only.
-  return null;
-}
-
-let sessionSnapshot = readStoredSession();
+export type SessionSnapshot = { user: SessionUser | null; ready: boolean };
+let sessionSnapshot: SessionSnapshot = { user: null, ready: false };
+const serverSnapshot: SessionSnapshot = { user: null, ready: false };
+try { localStorage.removeItem("urban-session"); } catch { /* Storage can be unavailable in restricted browser contexts. */ }
 const sessionListeners = new Set<() => void>();
 
 function notifySessionChange() {
   sessionListeners.forEach((listener) => listener());
 }
 
-export const getSession = () => sessionSnapshot;
+export const getSnapshot = () => sessionSnapshot;
+export const getServerSnapshot = () => serverSnapshot;
+export const useSession = () => useSyncExternalStore(subscribeToSession, getSnapshot, getServerSnapshot);
 
 export const subscribeToSession = (listener: () => void) => {
   sessionListeners.add(listener);
@@ -35,12 +34,18 @@ export const subscribeToSession = (listener: () => void) => {
 };
 
 export const saveSession = (user: SessionUser) => {
-  sessionSnapshot = { user };
+  sessionSnapshot = { user, ready: true };
+  notifySessionChange();
+};
+
+export const markSessionReady = () => {
+  if (sessionSnapshot.ready) return;
+  sessionSnapshot = { ...sessionSnapshot, ready: true };
   notifySessionChange();
 };
 
 export const clearSession = () => {
-  sessionSnapshot = null;
+  sessionSnapshot = { user: null, ready: true };
   notifySessionChange();
 };
 
@@ -70,3 +75,4 @@ export async function logout() {
     clearSession();
   }
 }
+

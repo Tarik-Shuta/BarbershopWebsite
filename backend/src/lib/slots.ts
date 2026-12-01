@@ -7,6 +7,7 @@ const shopTime = new Intl.DateTimeFormat("en-GB", {
 
 export function isValidBookingSlot(startsAt: Date, now = new Date()): boolean {
   if (Number.isNaN(startsAt.getTime()) || startsAt <= now) return false;
+  if (startsAt.getUTCSeconds() !== 0 || startsAt.getUTCMilliseconds() !== 0) return false;
 
   const parts = shopTime.formatToParts(startsAt);
   const hour = Number(parts.find((part) => part.type === "hour")?.value);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, getSession, logout } from "../lib/session.ts";
+import { api, useSession, logout } from "../lib/session.ts";
 import { SERVICES } from "../lib/shopConfig.ts";
 
 type Booking = {
@@ -54,7 +54,7 @@ function dateRange(value: string) {
 }
 
 export default function BarberDashboard() {
-  const session = getSession();
+  const session = useSession();
   const navigate = useNavigate();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [schedule, setSchedule] = useState<Booking[]>([]);
@@ -71,15 +71,16 @@ export default function BarberDashboard() {
   const [manualBusy, setManualBusy] = useState(false);
 
   useEffect(() => {
+    if (!session.ready || session.user?.role !== "BARBER") return;
     let active = true;
     const range = dateRange(manualDate);
-    void api(`/bookings/availability?barber=${encodeURIComponent(session?.user.barberName ?? "")}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`)
+    void api(`/bookings/availability?barber=${encodeURIComponent(session.user.barberName ?? "")}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`)
       .then(async response => {
         const result = await response.json() as { booked?: string[] };
         if (active) setManualBooked(result.booked ?? []);
       }).catch(() => { if (active) setManualBooked([]); });
     return () => { active = false; };
-  }, [manualDate, session?.user.barberName]);
+  }, [manualDate, session.ready, session.user?.barberName, session.user?.role]);
 
   async function createManualBooking(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
@@ -133,7 +134,8 @@ export default function BarberDashboard() {
   }, []);
 
   useEffect(() => {
-    if (session?.user.role !== "BARBER") {
+    if (!session.ready) return;
+    if (session.user?.role !== "BARBER") {
       navigate("/account");
       return;
     }
@@ -155,10 +157,10 @@ export default function BarberDashboard() {
     return () => {
       active = false;
     };
-  }, [fetchQueue, navigate, session?.user.role]);
+  }, [fetchQueue, navigate, session.ready, session.user?.role]);
 
   useEffect(() => {
-    if (session?.user.role !== "BARBER") return;
+    if (!session.ready || session.user?.role !== "BARBER") return;
 
     let active = true;
     void fetchSchedule()
@@ -177,10 +179,10 @@ export default function BarberDashboard() {
     return () => {
       active = false;
     };
-  }, [fetchSchedule, session?.user.role]);
+  }, [fetchSchedule, session.ready, session.user?.role]);
 
   useEffect(() => {
-    if (session?.user.role !== "BARBER") return;
+    if (!session.ready || session.user?.role !== "BARBER") return;
 
     let active = true;
     void fetchHistory()
@@ -199,7 +201,7 @@ export default function BarberDashboard() {
     return () => {
       active = false;
     };
-  }, [fetchHistory, session?.user.role]);
+  }, [fetchHistory, session.ready, session.user?.role]);
 
   async function decide(id: string, status: "CONFIRMED" | "DECLINED") {
     const response = await api(`/bookings/${id}/decision`, {
@@ -227,7 +229,8 @@ export default function BarberDashboard() {
     }
   }
 
-  if (session?.user.role !== "BARBER") return null;
+  if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+  if (session.user?.role !== "BARBER") return null;
   const nextAppointment = schedule.find(
     (booking) => new Date(booking.startsAt) > new Date(),
   );

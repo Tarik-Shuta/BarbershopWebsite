@@ -7,10 +7,10 @@ import { prisma } from "../lib/prisma.js";
 
 const credentialsSchema = z.object({
   email: z.email().trim().toLowerCase(),
-  password: z.string().min(8).max(128),
+  password: z.string().min(6).max(128),
 });
 
-const registerSchema = credentialsSchema.extend({
+export const registerSchema = credentialsSchema.extend({
   name: z.string().trim().min(2).max(100),
   phone: z.string().trim().min(6).max(30),
 });

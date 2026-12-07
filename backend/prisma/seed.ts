@@ -3,7 +3,13 @@ import { hashPassword } from "../src/lib/auth.js";
 import { prisma } from "../src/lib/prisma.js";
 
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Refusing to run the seed script in production.");
+  const databaseUrl = process.env.DATABASE_URL;
+  const explicitForce = process.argv.includes("--force");
+  const isLocalDatabase = databaseUrl ? ["localhost", "127.0.0.1", "::1"].includes(new URL(databaseUrl).hostname) : false;
+  if (!isLocalDatabase && !explicitForce) {
+    throw new Error("Refusing to seed a non-local database. Set DATABASE_URL to localhost or pass --force explicitly.");
+  }
+  if (process.env.NODE_ENV === "production" && !explicitForce) throw new Error("Refusing to run the seed script in production without --force.");
   const password = process.env.SEED_PASSWORD;
   if (!password || password.length < 8) throw new Error("SEED_PASSWORD is required and must be at least 8 characters.");
 
@@ -11,17 +17,13 @@ async function main() {
   for (const barberName of ["Harun", "Kenan", "Ajdin"]) {
     const email = `${barberName.toLowerCase()}@urban-barbershop.local`;
     const data = { email, name: barberName, phone: "+387600000000", passwordHash, role: "BARBER" as const, barberName };
-    const existingBarber = await prisma.user.findUnique({ where: { barberName }, select: { id: true } });
-    if (existingBarber) {
-      await prisma.user.update({ where: { id: existingBarber.id }, data });
-    } else {
-      await prisma.user.upsert({ where: { email }, update: data, create: data });
-    }
+    const existingBarber = await prisma.user.findFirst({ where: { OR: [{ barberName }, { email }] }, select: { id: true } });
+    if (!existingBarber) await prisma.user.create({ data });
   }
-  await prisma.user.upsert({
-    where: { email: "customer@urban-barbershop.local" },
-    update: { name: "Demo Customer", phone: "+387600000001", passwordHash, role: "CUSTOMER", barberName: null },
-    create: { email: "customer@urban-barbershop.local", name: "Demo Customer", phone: "+387600000001", passwordHash, role: "CUSTOMER" },
+  const customerEmail = "customer@urban-barbershop.local";
+  const existingCustomer = await prisma.user.findUnique({ where: { email: customerEmail }, select: { id: true } });
+  if (!existingCustomer) await prisma.user.create({
+    data: { email: customerEmail, name: "Demo Customer", phone: "+387600000001", passwordHash, role: "CUSTOMER" },
   });
 }
 

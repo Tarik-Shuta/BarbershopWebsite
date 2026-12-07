@@ -5,6 +5,7 @@ import { prisma } from "./prisma.js";
 import { getFrontendUrls } from "./config.js";
 
 const scrypt = promisify(scryptCallback);
+let dummyPasswordHash: Promise<string> | undefined;
 const tokenSecret = process.env.AUTH_SECRET ?? (process.env.NODE_ENV === "production" ? "" : "development-only-secret-change-me");
 if (!tokenSecret) throw new Error("AUTH_SECRET must be set in production");
 if (process.env.NODE_ENV === "production" && Buffer.byteLength(tokenSecret) < 32) {
@@ -61,6 +62,11 @@ export async function hashPassword(password: string) {
 }
 
 export async function verifyPassword(password: string, storedHash: string) {
+  if (!storedHash) {
+    dummyPasswordHash ??= hashPassword("unknown-user-dummy-password");
+    await verifyPassword(password, await dummyPasswordHash);
+    return false;
+  }
   const [salt, stored] = storedHash.split(":");
   if (!salt || !stored) return false;
 

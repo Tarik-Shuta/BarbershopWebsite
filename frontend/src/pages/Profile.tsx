@@ -114,6 +114,7 @@ export default function Profile() {
 
   useEffect(() => {
     if (!session.ready) return;
+    if (session.error) return;
     if (!userId) {
       navigate("/account", { replace: true });
       return;
@@ -135,9 +136,10 @@ export default function Profile() {
         })
         .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [navigate, session.ready, userId, userRole]);
+  }, [navigate, session.ready, session.error, userId, userRole]);
 
   if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+  if (session.error) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/70">Prijavu trenutno nije moguće provjeriti. Pokušajte ponovo.</div>;
   if (!session.user || session.user.role === "BARBER") return null;
 
   const pastHaircuts = bookings

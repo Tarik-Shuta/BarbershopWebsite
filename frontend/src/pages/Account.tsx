@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, saveSession, type SessionUser } from "../lib/session.ts";
+import { Navigate, useNavigate } from "react-router-dom";
+import { api, saveSession, useSession, type SessionUser } from "../lib/session.ts";
 
 export default function Account() {
+  const session = useSession();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+
+  if (session.user) return <Navigate to={session.user.role === "BARBER" ? "/barber" : "/profile"} replace />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

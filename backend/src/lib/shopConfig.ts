@@ -1,8 +1,8 @@
 export const SERVICES = [
-  "Šišanje",
-  "Šišanje + brada",
-  "Brada",
-  "Pranje kose",
-  "Vosak",
-  "Urban Classic",
+  { name: "Šišanje", price: "20 KM" },
+  { name: "Šišanje + brada", price: "25 / 30 KM" },
+  { name: "Brada", price: "10 KM" },
+  { name: "Pranje kose", price: "5 KM" },
+  { name: "Vosak", price: "5 / 10 KM" },
+  { name: "Urban Classic", price: "50 KM" },
 ] as const;

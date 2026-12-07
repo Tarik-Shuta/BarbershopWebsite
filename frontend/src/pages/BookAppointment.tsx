@@ -1,42 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
-
-import { SERVICES } from "../lib/shopConfig.ts";
+import { localDateTime, localMidnight, nextDate, today } from "../lib/dates.ts";
+import { loadServices, type Service } from "../lib/services.ts";
 const slots = Array.from(
   { length: 20 },
   (_, index) =>
     `${String(10 + Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`,
 );
 
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
-
-function withLocalOffset(date: string, time: string) {
-  const local = new Date(`${date}T${time}:00`);
-  const offset = -local.getTimezoneOffset();
-  const sign = offset >= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-
-  return `${date}T${time}:00${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
-}
-
-function localMidnight(date: string) {
-  return withLocalOffset(date, "00:00");
-}
-
-function nextDate(date: string) {
-  const d = new Date(`${date}T12:00:00`);
-  d.setDate(d.getDate() + 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 export default function BookAppointment() {
   const session = useSession();
   const [barber, setBarber] = useState("");
-  const [service, setService] = useState<string>(SERVICES[0]);
+  const [service, setService] = useState("");
+  const [services, setServices] = useState<Service[]>([]);
   const [barbers, setBarbers] = useState<string[]>([]);
   const [barbersLoading, setBarbersLoading] = useState(true);
   const [barbersError, setBarbersError] = useState("");
@@ -50,6 +27,16 @@ export default function BookAppointment() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void loadServices().then((items) => {
+      if (!active) return;
+      setServices(items);
+      setService((current) => current || items[0]?.name || "");
+    }).catch(() => { if (active) setError("Usluge trenutno nisu dostupne. Pokušajte ponovo."); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -84,7 +71,7 @@ export default function BookAppointment() {
   }, [barber, date]);
 
   const available = slots.filter((slot) => {
-    const start = new Date(withLocalOffset(date, slot));
+    const start = new Date(localDateTime(date, slot));
     return start > new Date() && !booked.includes(start.toISOString());
   });
 
@@ -109,7 +96,7 @@ export default function BookAppointment() {
         body: JSON.stringify({
           barber,
           service,
-          startsAt: withLocalOffset(date, time),
+          startsAt: localDateTime(date, time),
           notes,
         }),
       });
@@ -131,8 +118,6 @@ export default function BookAppointment() {
       setBusy(false);
     }
   }
-
-  if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
 
   const input =
     "mt-2 w-full rounded-lg border border-white/15 bg-[#071c33] px-4 py-3 text-base text-white outline-none focus:border-cyan-300";
@@ -156,7 +141,7 @@ export default function BookAppointment() {
           </p>
         </div>
 
-        {!session.user ? (
+        {session.ready && !session.user && !session.error ? (
           <div className="mt-8 rounded-xl border border-white/10 p-5 text-white/70">
             Za rezervaciju se prvo{" "}
             <Link className="text-cyan-300" to="/account">
@@ -166,9 +151,7 @@ export default function BookAppointment() {
           </div>
         ) : (
           <form onSubmit={submit} className="mt-8 space-y-6">
-            <p className="text-sm text-white/65">
-              Rezervacija za <span className="text-white">{session.user.name}</span> · {session.user.phone}
-            </p>
+            {!session.ready ? <p className="text-sm text-white/65">Provjeravamo prijavu…</p> : session.error ? <p className="text-sm text-amber-200">Nije moguće provjeriti prijavu. Pokušajte ponovo prije slanja rezervacije.</p> : session.user && <p className="text-sm text-white/65">Rezervacija za <span className="text-white">{session.user.name}</span> · {session.user.phone}</p>}
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block text-sm text-white/80">
                 Barber
@@ -199,7 +182,7 @@ export default function BookAppointment() {
                   value={service}
                   onChange={(e) => setService(e.target.value)}
                 >
-                  {SERVICES.map((name) => (
+                  {services.map(({ name }) => (
                     <option key={name}>{name}</option>
                   ))}
                 </select>
@@ -263,7 +246,7 @@ export default function BookAppointment() {
             )}
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || !session.ready || session.error || !session.user}
               className="min-h-12 rounded-full bg-cyan-400 px-7 py-3 text-sm font-semibold text-[#071c33] disabled:opacity-60"
             >
               {busy ? "Šaljem zahtjev…" : "Zatraži termin"}

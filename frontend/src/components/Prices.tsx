@@ -1,12 +1,10 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import haircut1 from "../assets/Haircut1.png"
 import haircut2 from "../assets/Haircut2.png"
 import haircut3 from "../assets/Haircut3.png"
 import haircut4 from "../assets/Haircut4.png"
-import { SERVICES } from "../lib/shopConfig.ts";
-
-const servicePrices = ["20 KM", "25 / 30 KM", "10 KM", "5 KM", "5 / 10 KM", "50 KM"];
-const services = SERVICES.map((name, index) => ({ name, price: servicePrices[index] }));
+import { loadServices, type Service } from "../lib/services.ts";
 
 const haircutImages = [
     {
@@ -134,6 +132,14 @@ function HaircutCard({
 }
 
 export default function Prices() {
+    const [services, setServices] = useState<Service[]>([]);
+
+    useEffect(() => {
+        let active = true;
+        void loadServices().then((items) => { if (active) setServices(items); }).catch(() => undefined);
+        return () => { active = false; };
+    }, []);
+
     return (
         <section
             id="usluge"

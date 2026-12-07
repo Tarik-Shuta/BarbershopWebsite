@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import enterijer from "../assets/benterijer.png";
+import enterijer from "../assets/benterijer.webp";
 import BarbershopMap from "../components/BarbershopMap.tsx";
 import BarbersSection from "../components/BarbersSection.tsx";
 import Prices from "../components/Prices.tsx";

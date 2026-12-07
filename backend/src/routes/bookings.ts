@@ -38,10 +38,8 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
     return;
   }
 
-  const [barberExists, validService] = await Promise.all([
-    prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } }),
-    Promise.resolve((SERVICES as readonly string[]).includes(parsed.data.service)),
-  ]);
+  const barberExists = await prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } });
+  const validService = SERVICES.some(({ name }) => name === parsed.data.service);
   if (!barberExists || !validService) { response.status(400).json({ error: "Invalid booking details" }); return; }
 
   const startsAt = new Date(parsed.data.startsAt);
@@ -114,7 +112,7 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
     response.status(400).json({ error: "Invalid booking details", details: parsed.error.issues });
     return;
   }
-  if (!(SERVICES as readonly string[]).includes(parsed.data.service)) {
+  if (!SERVICES.some(({ name }) => name === parsed.data.service)) {
     response.status(400).json({ error: "Invalid booking details" });
     return;
   }

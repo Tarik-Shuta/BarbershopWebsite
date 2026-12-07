@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useSession, logout } from "../lib/session.ts";
-import { SERVICES } from "../lib/shopConfig.ts";
+import { dateInput, dateRange, localDateTime } from "../lib/dates.ts";
+import { loadServices, type Service } from "../lib/services.ts";
 
 type Booking = {
   id: string;
@@ -25,34 +26,7 @@ const calendarDate = (value: string) =>
     new Date(value),
   );
 
-const dateInput = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
 const slots = Array.from({ length: 20 }, (_, index) => `${String(10 + Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`);
-function localDateTime(date: string, time: string) {
-  const value = new Date(`${date}T${time}:00`);
-  const offset = -value.getTimezoneOffset();
-  const sign = offset >= 0 ? "+" : "-";
-  const abs = Math.abs(offset);
-  return `${date}T${time}:00${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
-}
-
-function dateRange(value: string) {
-  const start = new Date(`${value}T00:00:00`);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-
-  const withOffset = (date: Date) => {
-    const offset = -date.getTimezoneOffset();
-    const sign = offset >= 0 ? "+" : "-";
-    const abs = Math.abs(offset);
-
-    return `${date.toISOString().slice(0, 19)}${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
-  };
-
-  return { from: withOffset(start), to: withOffset(end) };
-}
-
 export default function BarberDashboard() {
   const session = useSession();
   const navigate = useNavigate();
@@ -64,8 +38,19 @@ export default function BarberDashboard() {
   const [showManualForm, setShowManualForm] = useState(false);
   const [manualName, setManualName] = useState("");
   const [manualPhone, setManualPhone] = useState("");
-  const [manualService, setManualService] = useState<string>(SERVICES[0]);
+  const [manualService, setManualService] = useState("");
+  const [services, setServices] = useState<Service[]>([]);
   const [manualDate, setManualDate] = useState(dateInput(new Date()));
+
+  useEffect(() => {
+    let active = true;
+    void loadServices().then((items) => {
+      if (!active) return;
+      setServices(items);
+      setManualService((current) => current || items[0]?.name || "");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const [manualTime, setManualTime] = useState("");
   const [manualBooked, setManualBooked] = useState<string[]>([]);
   const [manualBusy, setManualBusy] = useState(false);
@@ -135,6 +120,7 @@ export default function BarberDashboard() {
 
   useEffect(() => {
     if (!session.ready) return;
+    if (session.error) return;
     if (session.user?.role !== "BARBER") {
       navigate("/account");
       return;
@@ -157,7 +143,7 @@ export default function BarberDashboard() {
     return () => {
       active = false;
     };
-  }, [fetchQueue, navigate, session.ready, session.user?.role]);
+  }, [fetchQueue, navigate, session.ready, session.error, session.user?.role]);
 
   useEffect(() => {
     if (!session.ready || session.user?.role !== "BARBER") return;
@@ -230,6 +216,7 @@ export default function BarberDashboard() {
   }
 
   if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+  if (session.error) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/70">Prijavu trenutno nije moguće provjeriti. Pokušajte ponovo.</div>;
   if (session.user?.role !== "BARBER") return null;
   const nextAppointment = schedule.find(
     (booking) => new Date(booking.startsAt) > new Date(),
@@ -271,7 +258,7 @@ export default function BarberDashboard() {
           {showManualForm && <form onSubmit={createManualBooking} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/3 p-5 sm:grid-cols-2">
             <label className="text-sm text-white/70">Ime i prezime<input required maxLength={100} value={manualName} onChange={e => setManualName(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70">Telefon<input required maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
-            <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{SERVICES.map(service => <option key={service}>{service}</option>)}</select></label>
+            <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{services.map(service => <option key={service.name}>{service.name}</option>)}</select></label>
             <label className="text-sm text-white/70">Datum<input required type="date" min={dateInput(new Date())} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">Odaberite vrijeme</option>{slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
             <button disabled={manualBusy} className="rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>

@@ -71,7 +71,7 @@ authRouter.post("/login", limitLoginAttempts, async (request, response) => {
     where: { email: parsed.data.email },
     select: { ...publicUserFields, passwordHash: true },
   });
-  const passwordMatches = await verifyPassword(parsed.data.password, account?.passwordHash ?? "unknown-user-dummy-salt:");
+  const passwordMatches = await verifyPassword(parsed.data.password, account?.passwordHash ?? "");
   if (!account || !passwordMatches) {
     response.status(401).json({ error: "Invalid email or password" });
     return;

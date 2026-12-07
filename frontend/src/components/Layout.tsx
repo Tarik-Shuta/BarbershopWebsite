@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Lenis from 'lenis'
-import Logo from '../assets/Urban.png'
-import { api, clearSession, getSnapshot, logout, markSessionReady, saveSession, useSession, type SessionUser } from '../lib/session.ts'
+import Logo from '../assets/favicon.svg'
+import { refreshSession, wakeBackend, logout, useSession } from '../lib/session.ts'
 import { scrollToHomeSection, setHomeLenis } from '../lib/smoothScroll.ts'
 
 const navItems = [
@@ -26,6 +26,7 @@ function scrollToSectionWithOffset(id: string) {
 export default function Layout() {
     const [menuOpen, setMenuOpen] = useState(false)
     const [activeSection, setActiveSection] = useState('')
+    const [serverWaking, setServerWaking] = useState(false)
     const session = useSession()
     const pendingSectionId = useRef<string | null>(null)
     const navigate = useNavigate()
@@ -45,26 +46,13 @@ export default function Layout() {
 
     useEffect(() => {
         let active = true
-        const sessionAtRequestStart = getSnapshot()
-        void api('/auth/me')
-            .then(async (response) => {
-                if (!active || getSnapshot() !== sessionAtRequestStart) return
-                if (!response.ok) {
-                    clearSession()
-                    return
-                }
-                const result = await response.json() as { user: SessionUser | null }
-                if (!active || getSnapshot() !== sessionAtRequestStart) return
-                if (result.user) saveSession(result.user)
-                else clearSession()
-            })
-            .catch(() => {
-                if (active && getSnapshot() === sessionAtRequestStart) {
-                    clearSession()
-                }
-            })
-            .finally(() => { if (active) markSessionReady() })
-        return () => { active = false }
+        const wakeTimer = window.setTimeout(() => { if (active) setServerWaking(true) }, 5_000)
+        void wakeBackend()
+        void refreshSession().finally(() => {
+            window.clearTimeout(wakeTimer)
+            if (active) setServerWaking(false)
+        })
+        return () => { active = false; window.clearTimeout(wakeTimer) }
     }, [])
 
     useEffect(() => {
@@ -211,7 +199,7 @@ export default function Layout() {
                             src={Logo}
                             alt="Urban Barbershop"
                             className="
-                h-20 w-auto object-contain
+                h-14 w-auto object-contain
                 transition-transform duration-300
                 group-hover:scale-[1.03]"/>
                     </a>
@@ -404,6 +392,9 @@ export default function Layout() {
             </header>
 
             <main className="pt-20">
+                {(serverWaking && !session.ready || session.error) && <div className="bg-[#0b2a48] px-5 py-2 text-center text-sm text-white/75" role="status">
+                    {session.error ? <>Nije moguće provjeriti prijavu. <button className="text-cyan-300 underline" onClick={() => { void refreshSession() }}>Pokušajte ponovo</button></> : 'Server se budi…'}
+                </div>}
                 <Outlet />
             </main>
         </>

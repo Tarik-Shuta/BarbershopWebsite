@@ -184,8 +184,8 @@ export default function Layout() {
                 <nav className="mx-auto grid h-20 max-w-7xl grid-cols-[1fr_auto_1fr] items-center px-5 sm:px-6 lg:px-8">
 
                     {/* Logo */}
-                    <a
-                        href="/"
+                    <Link
+                        to="/"
                         onClick={() => setMenuOpen(false)}
                         className="
             group relative
@@ -202,7 +202,7 @@ export default function Layout() {
                 h-14 w-auto object-contain
                 transition-transform duration-300
                 group-hover:scale-[1.03]"/>
-                    </a>
+                    </Link>
 
                     <div className="hidden items-center gap-10 md:flex">
                         {navItems.map((item) => (

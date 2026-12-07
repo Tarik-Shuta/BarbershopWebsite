@@ -1,4 +1,4 @@
-import {Routes,Route} from 'react-router-dom'
+import {Routes,Route,Link} from 'react-router-dom'
 import './App.css'
 
 import Home from './pages/Home.tsx'
@@ -19,6 +19,16 @@ function App() {
             <Route path="account" element={<Account />} />
             <Route path="profile" element={<Profile />} />
             <Route path="barber" element={<BarberDashboard />} />
+            <Route path="*" element={<main className="flex min-h-screen items-center justify-center bg-[#071c33] px-5 pt-20 text-center text-white">
+                <div>
+                    <p className="text-sm font-semibold tracking-[0.3em] text-cyan-300">404</p>
+                    <h1 className="mt-3 text-3xl font-semibold">Stranica nije pronađena</h1>
+                    <p className="mt-3 text-white/65">Tražena stranica ne postoji.</p>
+                    <Link to="/" className="mt-7 inline-flex rounded-full bg-cyan-400 px-6 py-3 text-sm font-semibold text-[#071c33] transition-colors hover:bg-cyan-300">
+                        Nazad na početnu
+                    </Link>
+                </div>
+            </main>} />
 
             </Route>
             </Routes>

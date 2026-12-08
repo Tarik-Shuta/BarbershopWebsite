@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
 import { SHOP_TIME_ZONE } from "../lib/dates.ts";
+import PageLoader from "../components/PageLoader.tsx";
 
 type Booking = {
   id: string;
@@ -140,7 +141,7 @@ export default function Profile() {
     return () => { active = false; };
   }, [navigate, session.ready, session.error, userId, userRole]);
 
-  if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+  if (!session.ready) return <PageLoader />;
   if (session.error) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/70">Prijavu trenutno nije moguće provjeriti. Pokušajte ponovo.</div>;
   if (!session.user || session.user.role === "BARBER") return null;
 

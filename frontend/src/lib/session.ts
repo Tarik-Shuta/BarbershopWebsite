@@ -56,7 +56,87 @@ export const clearSession = () => {
   notifySessionChange();
 };
 
+// --- Backend wake-up -------------------------------------------------------
+// The hosted backend sleeps when idle and can take up to a minute to cold-start.
+// wakeBackend() polls /api/health until it answers; while that is in flight,
+// api() calls wait for it instead of failing against a sleeping server.
+
+export type BackendStatus = "checking" | "waking" | "ready" | "unreachable";
+type BackendSnapshot = { status: BackendStatus; since: number };
+
+const WAKE_DEADLINE_MS = 90_000;
+const HEALTH_TIMEOUT_MS = 15_000;
+const SLOW_AFTER_MS = 1_500;
+
+let backendSnapshot: BackendSnapshot = { status: "checking", since: Date.now() };
+const backendListeners = new Set<() => void>();
+let wakePromise: Promise<boolean> | null = null;
+
+function setBackendStatus(status: BackendStatus) {
+  if (backendSnapshot.status === status) return;
+  backendSnapshot = { status, since: Date.now() };
+  backendListeners.forEach((listener) => listener());
+}
+
+const subscribeToBackend = (listener: () => void) => {
+  backendListeners.add(listener);
+  return () => backendListeners.delete(listener);
+};
+export const useBackendStatus = () => useSyncExternalStore(subscribeToBackend, () => backendSnapshot, () => backendSnapshot);
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function pingHealth() {
+  try {
+    const response = await fetch(`${apiUrl}/api/health`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves true once the backend answers its health check, false after the deadline. */
+export function wakeBackend(): Promise<boolean> {
+  if (wakePromise) return wakePromise;
+  // A retry after a failure keeps the notice up instead of hiding it while "checking".
+  if (backendSnapshot.status === "unreachable") setBackendStatus("waking");
+  else if (backendSnapshot.status !== "ready") setBackendStatus("checking");
+
+  wakePromise = (async () => {
+    const startedAt = Date.now();
+    // Only surface the wake-up UI if the first answer is slow, so warm loads never flash it.
+    const slowTimer = setTimeout(() => {
+      if (backendSnapshot.status === "checking") setBackendStatus("waking");
+    }, SLOW_AFTER_MS);
+
+    try {
+      for (let attempt = 0; Date.now() - startedAt < WAKE_DEADLINE_MS; attempt++) {
+        if (await pingHealth()) {
+          setBackendStatus("ready");
+          return true;
+        }
+        if (backendSnapshot.status === "checking") setBackendStatus("waking");
+        await delay(Math.min(1_000 * 2 ** attempt, 5_000));
+      }
+      setBackendStatus("unreachable");
+      return false;
+    } finally {
+      clearTimeout(slowTimer);
+      wakePromise = null;
+    }
+  })();
+
+  return wakePromise;
+}
+
+/** Waits for an in-flight wake-up, if any. Never rejects. */
+const untilBackendSettled = () => wakePromise ?? Promise.resolve(true);
+
 export async function api(path: string, options: RequestInit = {}) {
+  await untilBackendSettled();
   const headers = new Headers(options.headers);
 
   if (options.body) {
@@ -72,23 +152,10 @@ export async function api(path: string, options: RequestInit = {}) {
   return response;
 }
 
-export async function wakeBackend() {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8_000);
-  try {
-    await fetch(`${apiUrl}/api/health`, { signal: controller.signal });
-  } catch {
-    // The session check provides the user facing retry state.
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
 export async function refreshSession() {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8_000);
+  await untilBackendSettled();
   try {
-    const response = await api("/auth/me", { signal: controller.signal });
+    const response = await api("/auth/me", { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
     if (response.status === 401) return;
     if (!response.ok) throw new Error("Session check failed");
     const result = await response.json() as { user: SessionUser | null };
@@ -96,8 +163,6 @@ export async function refreshSession() {
     else clearSession();
   } catch {
     markSessionError();
-  } finally {
-    clearTimeout(timeout);
   }
 }
 

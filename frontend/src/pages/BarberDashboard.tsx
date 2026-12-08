@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, useSession, logout } from "../lib/session.ts";
 import { SHOP_TIME_ZONE, dateInput, dateRange, localDateTime, today } from "../lib/dates.ts";
 import { loadServices, type Service } from "../lib/services.ts";
+import PageLoader from "../components/PageLoader.tsx";
 
 type Booking = {
   id: string;
@@ -233,7 +234,7 @@ export default function BarberDashboard() {
     }
   }
 
-  if (!session.ready) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/55">Učitavanje…</div>;
+  if (!session.ready) return <PageLoader />;
   if (session.error) return <div className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#041426] text-sm text-white/70">Prijavu trenutno nije moguće provjeriti. Pokušajte ponovo.</div>;
   if (session.user?.role !== "BARBER") return null;
   const nextAppointment = schedule.find(

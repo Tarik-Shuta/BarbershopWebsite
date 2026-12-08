@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Lenis from 'lenis'
 import Logo from '../assets/favicon.svg'
-import { refreshSession, wakeBackend, logout, useSession } from '../lib/session.ts'
+import { refreshSession, wakeBackend, logout, useBackendStatus, useSession } from '../lib/session.ts'
+import ServerWakeNotice from './ServerWakeNotice.tsx'
 import { scrollToHomeSection, setHomeLenis } from '../lib/smoothScroll.ts'
 
 const navItems = [
@@ -26,8 +27,8 @@ function scrollToSectionWithOffset(id: string) {
 export default function Layout() {
     const [menuOpen, setMenuOpen] = useState(false)
     const [activeSection, setActiveSection] = useState('')
-    const [serverWaking, setServerWaking] = useState(false)
     const session = useSession()
+    const backend = useBackendStatus()
     const pendingSectionId = useRef<string | null>(null)
     const navigate = useNavigate()
     const location = useLocation()
@@ -45,14 +46,9 @@ export default function Layout() {
     }
 
     useEffect(() => {
-        let active = true
-        const wakeTimer = window.setTimeout(() => { if (active) setServerWaking(true) }, 5_000)
+        // Start the wake-up first: refreshSession and every api() call wait for it.
         void wakeBackend()
-        void refreshSession().finally(() => {
-            window.clearTimeout(wakeTimer)
-            if (active) setServerWaking(false)
-        })
-        return () => { active = false; window.clearTimeout(wakeTimer) }
+        void refreshSession()
     }, [])
 
     useEffect(() => {
@@ -392,11 +388,12 @@ export default function Layout() {
             </header>
 
             <main className="pt-20">
-                {(serverWaking && !session.ready || session.error) && <div className="bg-[#0b2a48] px-5 py-2 text-center text-sm text-white/75" role="status">
-                    {session.error ? <>Nije moguće provjeriti prijavu. <button className="text-cyan-300 underline" onClick={() => { void refreshSession() }}>Pokušajte ponovo</button></> : 'Server se budi…'}
+                {session.error && backend.status === 'ready' && <div className="bg-[#0b2a48] px-5 py-2 text-center text-sm text-white/75" role="status">
+                    Nije moguće provjeriti prijavu. <button className="text-cyan-300 underline" onClick={() => { void refreshSession() }}>Pokušajte ponovo</button>
                 </div>}
                 <Outlet />
             </main>
+            <ServerWakeNotice />
         </>
     )
 }

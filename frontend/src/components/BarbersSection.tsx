@@ -1,4 +1,4 @@
-import Harun from "../assets/Harun.png"
+import Harun from "../assets/Harun.webp"
 import Kenan from "../assets/kenan.jpg"
 import Ajdin from "../assets/ajdin.jpg"
 

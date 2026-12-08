@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import enterijer from "../assets/benterijer.webp";
-import BarbershopMap from "../components/BarbershopMap.tsx";
 import BarbersSection from "../components/BarbersSection.tsx";
 import Prices from "../components/Prices.tsx";
 import ContactSection from "../components/ContactSection.tsx";
 import { scrollToHomeSection } from "../lib/smoothScroll.ts";
+
+// Mapbox GL is large: load it only once the visitor asks for the map.
+const BarbershopMap = lazy(() => import("../components/BarbershopMap.tsx"));
 
 export default function Home() {
     const [showMap, setShowMap] = useState(false);
@@ -233,7 +235,13 @@ export default function Home() {
                             ">
                             <div className="h-120">
                                 {showMap ? (
-                                    <>
+                                    <Suspense
+                                        fallback={
+                                            <div role="status" className="flex h-full w-full items-center justify-center bg-[#041426] text-sm text-white/55">
+                                                Učitavanje mape…
+                                            </div>
+                                        }
+                                    >
                                         <BarbershopMap />
                                         <div
                                             className="
@@ -244,7 +252,7 @@ export default function Home() {
                                     to-transparent
                                 "
                                         />
-                                    </>
+                                    </Suspense>
                                 ) : (
                                     <button
                                         type="button"

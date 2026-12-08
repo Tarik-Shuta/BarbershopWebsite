@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import haircut1 from "../assets/Haircut1.png"
-import haircut2 from "../assets/Haircut2.png"
-import haircut3 from "../assets/Haircut3.png"
-import haircut4 from "../assets/Haircut4.png"
+import haircut1 from "../assets/Haircut1.webp"
+import haircut2 from "../assets/Haircut2.webp"
+import haircut3 from "../assets/Haircut3.webp"
+import haircut4 from "../assets/Haircut4.webp"
 import { loadServices, type Service } from "../lib/services.ts";
 
 const haircutImages = [

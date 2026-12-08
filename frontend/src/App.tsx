@@ -1,12 +1,15 @@
+import { lazy } from 'react'
 import {Routes,Route,Link} from 'react-router-dom'
 import './App.css'
 
 import Home from './pages/Home.tsx'
-import BookAppointment from './pages/BookAppointment.tsx'
 import Layout from "./components/Layout.tsx";
-import Account from "./pages/Account.tsx";
-import BarberDashboard from "./pages/BarberDashboard.tsx";
-import Profile from "./pages/Profile.tsx";
+
+// Pages other than Home load on demand; Layout shows PageLoader meanwhile.
+const BookAppointment = lazy(() => import('./pages/BookAppointment.tsx'))
+const Account = lazy(() => import('./pages/Account.tsx'))
+const Profile = lazy(() => import('./pages/Profile.tsx'))
+const BarberDashboard = lazy(() => import('./pages/BarberDashboard.tsx'))
 
 function App() {
   return (

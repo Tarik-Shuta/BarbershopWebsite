@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Lenis from 'lenis'
 import Logo from '../assets/favicon.svg'
 import { refreshSession, wakeBackend, logout, useBackendStatus, useSession } from '../lib/session.ts'
 import ServerWakeNotice from './ServerWakeNotice.tsx'
+import PageLoader from './PageLoader.tsx'
 import { scrollToHomeSection, setHomeLenis } from '../lib/smoothScroll.ts'
 
 const navItems = [
@@ -391,7 +392,9 @@ export default function Layout() {
                 {session.error && backend.status === 'ready' && <div className="bg-[#0b2a48] px-5 py-2 text-center text-sm text-white/75" role="status">
                     Nije moguće provjeriti prijavu. <button className="text-cyan-300 underline" onClick={() => { void refreshSession() }}>Pokušajte ponovo</button>
                 </div>}
-                <Outlet />
+                <Suspense fallback={<PageLoader />}>
+                    <Outlet />
+                </Suspense>
             </main>
             <ServerWakeNotice />
         </>

@@ -91,7 +91,7 @@ export default function BookAppointment() {
     };
   }, [barber, date]);
 
-  const available = availabilityError ? [] : slots.filter((slot) => {
+  const available = availabilityError || !date ? [] : slots.filter((slot) => {
     const start = new Date(localDateTime(date, slot));
     return start > new Date() && !booked.includes(start.toISOString());
   });

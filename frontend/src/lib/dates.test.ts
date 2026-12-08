@@ -49,3 +49,12 @@ test("slot times keep the Sarajevo offset across the autumn transition", () => {
   assert.equal(localDateTime("2026-10-24", "10:00"), "2026-10-24T10:00:00+02:00");
   assert.equal(localDateTime("2026-10-25", "10:00"), "2026-10-25T10:00:00+01:00");
 });
+
+test("empty or malformed input yields an empty string instead of throwing", () => {
+  assert.equal(localDateTime("", "10:00"), "");
+  assert.equal(localDateTime("2026-01-15", ""), "");
+  assert.equal(localMidnight(""), "");
+  assert.equal(nextDate(""), "");
+  assert.deepEqual(dateRange(""), { from: "", to: "" });
+  assert.equal(Number.isNaN(new Date(localDateTime("", "10:00")).getTime()), true);
+});

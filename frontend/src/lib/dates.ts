@@ -32,6 +32,9 @@ function shopOffsetMinutes(instant: number) {
   return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - wholeSecond) / MINUTE_MS);
 }
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^\d{2}:\d{2}$/;
+
 function parseDate(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   return { year: year!, month: month!, day: day! };
@@ -42,8 +45,12 @@ function datePart(date: Date) {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
 }
 
-/** ISO timestamp, with the shop's offset, for a shop wall-clock date ("YYYY-MM-DD") and time ("HH:MM"). */
+/**
+ * ISO timestamp, with the shop's offset, for a shop wall-clock date ("YYYY-MM-DD") and time ("HH:MM").
+ * Returns "" for malformed input (e.g. an empty date field), which `new Date("")` treats as invalid.
+ */
 function withShopOffset(date: string, time: string) {
+  if (!DATE_PATTERN.test(date) || !TIME_PATTERN.test(time)) return "";
   const { year, month, day } = parseDate(date);
   const [hour, minute] = time.split(":").map(Number);
   const wallAsUtc = Date.UTC(year, month - 1, day, hour!, minute!);
@@ -65,7 +72,9 @@ export const localDateTime = withShopOffset;
 
 export const localMidnight = (date: string) => withShopOffset(date, "00:00");
 
+/** Adds calendar days to "YYYY-MM-DD"; returns "" for malformed input. */
 export function addDays(date: string, days: number) {
+  if (!DATE_PATTERN.test(date)) return "";
   const { year, month, day } = parseDate(date);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }

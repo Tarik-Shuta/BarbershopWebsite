@@ -58,7 +58,7 @@ export default function BarberDashboard() {
   const [manualBusy, setManualBusy] = useState(false);
 
   useEffect(() => {
-    if (!session.ready || session.user?.role !== "BARBER") return;
+    if (!session.ready || session.user?.role !== "BARBER" || !manualDate) return;
     let active = true;
     const range = dateRange(manualDate);
     void api(`/bookings/availability?barber=${encodeURIComponent(session.user.barberName ?? "")}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`)
@@ -105,6 +105,7 @@ export default function BarberDashboard() {
   }, []);
 
   const fetchSchedule = useCallback(async () => {
+    if (!scheduleDate) return [];
     const query = new URLSearchParams(dateRange(scheduleDate));
     const response = await api(`/bookings/schedule?${query}`);
     const result = (await response.json()) as {

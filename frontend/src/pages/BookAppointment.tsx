@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
 import { addDays, localDateTime, localMidnight, nextDate, today } from "../lib/dates.ts";
 import { loadServices, type Service } from "../lib/services.ts";
+import { formatPhone } from "../lib/phone.ts";
 const slots = Array.from(
   { length: 20 },
   (_, index) =>
@@ -177,7 +178,7 @@ export default function BookAppointment() {
           </div>
         ) : (
           <form onSubmit={submit} className="mt-8 space-y-6">
-            {!session.ready ? <p className="text-sm text-white/65">Provjeravamo prijavu…</p> : session.error ? <p className="text-sm text-amber-200">Nije moguće provjeriti prijavu. Pokušajte ponovo prije slanja rezervacije.</p> : session.user && <p className="text-sm text-white/65">Rezervacija za <span className="text-white">{session.user.name}</span> · {session.user.phone}</p>}
+            {!session.ready ? <p className="text-sm text-white/65">Provjeravamo prijavu…</p> : session.error ? <p className="text-sm text-amber-200">Nije moguće provjeriti prijavu. Pokušajte ponovo prije slanja rezervacije.</p> : session.user && <p className="text-sm text-white/65">Rezervacija za <span className="text-white">{session.user.name}</span> · {formatPhone(session.user.phone)}</p>}
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block text-sm text-white/80">
                 Barber

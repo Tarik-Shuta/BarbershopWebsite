@@ -4,6 +4,7 @@ import { api, useSession, logout } from "../lib/session.ts";
 import { SHOP_TIME_ZONE, dateInput, dateRange, localDateTime, today } from "../lib/dates.ts";
 import { loadServices, type Service } from "../lib/services.ts";
 import PageLoader from "../components/PageLoader.tsx";
+import { INVALID_PHONE_MESSAGE, formatPhone, isValidPhone } from "../lib/phone.ts";
 
 type Booking = {
   id: string;
@@ -81,6 +82,7 @@ export default function BarberDashboard() {
 
   async function createManualBooking(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
+    if (!isValidPhone(manualPhone)) { setError(INVALID_PHONE_MESSAGE); return; }
     if (!manualTime) { setError("Odaberite slobodan termin."); return; }
     setManualBusy(true);
     try {
@@ -276,7 +278,7 @@ export default function BarberDashboard() {
         {showManualForm && <div className="mt-6">
           {showManualForm && <form onSubmit={createManualBooking} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/3 p-5 sm:grid-cols-2">
             <label className="text-sm text-white/70">Ime i prezime<input required maxLength={100} value={manualName} onChange={e => setManualName(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
-            <label className="text-sm text-white/70">Telefon<input required maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
+            <label className="text-sm text-white/70">Telefon<input required type="tel" inputMode="tel" autoComplete="off" placeholder="061 123 456" maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{services.map(service => <option key={service.name}>{service.name}</option>)}</select></label>
             <label className="text-sm text-white/70">Datum<input required type="date" min={today()} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">{manualAvailabilityError ? "Termini nisu dostupni" : "Odaberite vrijeme"}</option>{!manualAvailabilityError && slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
@@ -324,7 +326,7 @@ export default function BarberDashboard() {
                       · {booking.service}
                     </span>
                   </p>
-                  <p className="text-sm text-white/55">{booking.phone}</p>
+                  <p className="text-sm text-white/55">{formatPhone(booking.phone)}</p>
                 </div>
               </article>
             ))}
@@ -360,7 +362,7 @@ export default function BarberDashboard() {
                     </span>
                   </h3>
                   <p className="mt-1 text-sm text-white/60">
-                    {booking.phone} · {booking.user?.email}
+                    {formatPhone(booking.phone)} · {booking.user?.email}
                   </p>
                   {booking.notes && (
                     <p className="mt-2 text-sm text-white/55">
@@ -416,7 +418,7 @@ export default function BarberDashboard() {
                     </span>
                   </p>
                 </div>
-                <p className="text-sm text-white/55">{booking.phone}</p>
+                <p className="text-sm text-white/55">{formatPhone(booking.phone)}</p>
               </article>
             ))}
             {!history.length && !error && (

@@ -6,7 +6,6 @@ import Prices from "../components/Prices.tsx";
 import ContactSection from "../components/ContactSection.tsx";
 import { scrollToHomeSection } from "../lib/smoothScroll.ts";
 
-// Mapbox GL is large: load it only once the visitor asks for the map.
 const BarbershopMap = lazy(() => import("../components/BarbershopMap.tsx"));
 
 export default function Home() {

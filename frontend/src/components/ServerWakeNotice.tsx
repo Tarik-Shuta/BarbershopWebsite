@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { refreshSession, useBackendStatus, wakeBackend } from '../lib/session.ts'
 
 const MESSAGES = [
-    'Brusimo makaze…',
     'Palimo svjetla u salonu…',
     'Spremamo stolicu za vas…',
-    'Zagrijavamo mašinice…',
     'Još samo trenutak…',
+    'Idemo firmo...'
 ]
 
 // Typical cold start; the bar eases toward full over roughly this long.

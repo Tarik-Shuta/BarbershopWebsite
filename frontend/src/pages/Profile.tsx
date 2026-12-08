@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
 import { SHOP_TIME_ZONE } from "../lib/dates.ts";
 import PageLoader from "../components/PageLoader.tsx";
+import { formatPhone } from "../lib/phone.ts";
 
 type Booking = {
   id: string;
@@ -193,7 +194,7 @@ export default function Profile() {
               </div>
               <div className="border-t border-white/8 py-4 text-center sm:border-t-0">
                 <dt className="text-xs text-white/45">Telefon</dt>
-                <dd className="mt-0.5 text-sm">{session.user.phone}</dd>
+                <dd className="mt-0.5 text-sm">{formatPhone(session.user.phone)}</dd>
               </div>
             </dl>
           </div>

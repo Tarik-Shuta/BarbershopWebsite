@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createBookingSchema } from "./bookings.js";
+import { barberBookingSchema, createBookingSchema } from "./bookings.js";
 
 const validBooking = {
   name: "Sam Barber",
-  phone: "+387 60 123 456",
+  phone: "061 123 456",
   barber: "Harun",
   service: "Haircut",
   startsAt: "2099-01-01T12:00:00Z",
@@ -23,4 +23,10 @@ test("rejects incomplete booking details", () => {
 test("rejects malformed appointment times and oversized notes", () => {
   assert.equal(createBookingSchema.safeParse({ ...validBooking, startsAt: "tomorrow" }).success, false);
   assert.equal(createBookingSchema.safeParse({ ...validBooking, notes: "x".repeat(1001) }).success, false);
+});
+
+test("barber booking for a customer requires a real phone number", () => {
+  const { barber: _barber, ...forCustomer } = validBooking;
+  assert.equal(barberBookingSchema.safeParse(forCustomer).success, true);
+  assert.equal(barberBookingSchema.safeParse({ ...forCustomer, phone: "000000" }).success, false);
 });

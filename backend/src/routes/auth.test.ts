@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { registerSchema } from "./auth.js";
 
-const valid = { name: "Sam Barber", phone: "+387 60 123 456", email: "sam@example.com" };
+const valid = { name: "Sam Barber", phone: "061 123 456", email: "sam@example.com" };
 
 test("registration password length is between 6 and 128 characters", () => {
   assert.equal(registerSchema.safeParse({ ...valid, password: "12345" }).success, false);
@@ -13,4 +13,9 @@ test("registration password length is between 6 and 128 characters", () => {
 
 test("registration rejects an invalid email", () => {
   assert.equal(registerSchema.safeParse({ ...valid, email: "not-an-email", password: "123456" }).success, false);
+});
+
+test("registration rejects a fake phone number and stores a normalized one", () => {
+  assert.equal(registerSchema.safeParse({ ...valid, phone: "123456", password: "123456" }).success, false);
+  assert.equal(registerSchema.safeParse({ ...valid, phone: "+387 61 123 456", password: "123456" }).data?.phone, "+38761123456");
 });

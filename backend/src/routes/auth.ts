@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { clearAuthCookie, createToken, hashPassword, optionalAuth, requireAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
 import { limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
+import { phoneSchema, validationMessage } from "../lib/phone.js";
 import { prisma } from "../lib/prisma.js";
 
 const credentialsSchema = z.object({
@@ -12,7 +13,7 @@ const credentialsSchema = z.object({
 
 export const registerSchema = credentialsSchema.extend({
   name: z.string().trim().min(2).max(100),
-  phone: z.string().trim().min(6).max(30),
+  phone: phoneSchema,
 });
 
 const publicUserFields = {
@@ -34,7 +35,7 @@ export const authRouter = Router();
 authRouter.post("/register", limitRegistrationAttempts, async (request, response) => {
   const parsed = registerSchema.safeParse(request.body);
   if (!parsed.success) {
-    response.status(400).json({ error: "Podaci za registraciju nisu ispravni", details: parsed.error.issues });
+    response.status(400).json({ error: validationMessage(parsed.error.issues, "Podaci za registraciju nisu ispravni"), details: parsed.error.issues });
     return;
   }
 

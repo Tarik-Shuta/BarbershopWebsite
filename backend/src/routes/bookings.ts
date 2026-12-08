@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireBarber } from "../lib/auth.js";
 import { isValidBookingSlot, isWithinBookingHorizon } from "../lib/slots.js";
 import { BOOKING_HORIZON_DAYS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "../lib/shopConfig.js";
+import { phoneSchema, validationMessage } from "../lib/phone.js";
 
 const ACTIVE_STATUSES = ["PENDING", "CONFIRMED"] as const;
 const MAX_AVAILABILITY_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
@@ -142,15 +143,15 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   response.status(201).json({ booking });
 });
 
-const barberBookingSchema = createBookingSchema.omit({ barber: true }).extend({
+export const barberBookingSchema = createBookingSchema.omit({ barber: true }).extend({
   name: z.string().trim().min(1).max(100),
-  phone: z.string().trim().min(1).max(30),
+  phone: phoneSchema,
 });
 
 bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request, response) => {
   const parsed = barberBookingSchema.safeParse(request.body);
   if (!parsed.success) {
-    response.status(400).json({ error: "Podaci za rezervaciju nisu ispravni", details: parsed.error.issues });
+    response.status(400).json({ error: validationMessage(parsed.error.issues, "Podaci za rezervaciju nisu ispravni"), details: parsed.error.issues });
     return;
   }
   if (!SERVICES.some(({ name }) => name === parsed.data.service)) {

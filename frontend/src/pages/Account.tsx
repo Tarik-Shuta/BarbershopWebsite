@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { api, saveSession, useSession, type SessionUser } from "../lib/session.ts";
+import { INVALID_PHONE_MESSAGE, isValidPhone } from "../lib/phone.ts";
 
 export default function Account() {
   const session = useSession();
@@ -15,11 +16,16 @@ export default function Account() {
     event.preventDefault();
     if (submitting) return;
 
-    setError("");
-    setSubmitting(true);
-
     const form = new FormData(event.currentTarget);
     const payload = Object.fromEntries(form.entries());
+
+    if (mode === "register" && !isValidPhone(String(payload.phone ?? ""))) {
+      setError(INVALID_PHONE_MESSAGE);
+      return;
+    }
+
+    setError("");
+    setSubmitting(true);
 
     try {
       const response = await api(
@@ -161,8 +167,9 @@ export default function Account() {
                           name="phone"
                           type="tel"
                           autoComplete="tel"
-                          minLength={6}
-                          placeholder="+387 61 123 456"
+                          inputMode="tel"
+                          maxLength={30}
+                          placeholder="061 123 456"
                           required
                       />
                     </label>

@@ -9,4 +9,10 @@ export default defineConfig({
     react(),
     babel({ presets: [reactCompilerPreset()] })
   ],
+  server: {
+    // Same-origin API in development, mirroring the production host rewrite.
+    proxy: {
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:3000',
+    },
+  },
 })

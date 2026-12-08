@@ -9,8 +9,11 @@ export type SessionUser = {
   barberName: string | null;
 };
 
-const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
-const apiUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:3000" : ""))
+// Empty by default: the API is called same-origin at /api, proxied to the backend
+// by Vite in development and by a host rewrite in production. This keeps the auth
+// cookie first-party, which Safari and Firefox require. Set VITE_API_URL only to
+// call a backend origin directly.
+const apiUrl = (import.meta.env.VITE_API_URL?.trim() ?? "")
   .replace(/\/+$/, "")
   .replace(/\/api$/i, "");
 
@@ -56,9 +59,6 @@ export const clearSession = () => {
 export async function api(path: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
 
-  if (!apiUrl && import.meta.env.PROD) {
-    throw new Error("VITE_API_URL is not configured for this frontend deployment");
-  }
   if (options.body) {
     headers.set("Content-Type", "application/json");
   }
@@ -76,7 +76,7 @@ export async function wakeBackend() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8_000);
   try {
-    await fetch(`${apiUrl}/health`, { signal: controller.signal });
+    await fetch(`${apiUrl}/api/health`, { signal: controller.signal });
   } catch {
     // The session check provides the user facing retry state.
   } finally {

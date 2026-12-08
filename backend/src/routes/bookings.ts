@@ -1,9 +1,30 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireBarber } from "../lib/auth.js";
-import { isValidBookingSlot } from "../lib/slots.js";
-import { SERVICES } from "../lib/shopConfig.js";
+import { isValidBookingSlot, isWithinBookingHorizon } from "../lib/slots.js";
+import { BOOKING_HORIZON_DAYS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "../lib/shopConfig.js";
+
+const ACTIVE_STATUSES = ["PENDING", "CONFIRMED"] as const;
+const MAX_AVAILABILITY_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
+const SLOT_TAKEN_ERROR = "Ovaj termin je upravo zauzet. Odaberite drugi.";
+
+/** Transaction-scoped Postgres advisory lock, released on commit or rollback. */
+async function takeLock(transaction: Prisma.TransactionClient, key: readonly string[]) {
+  const lockKey = JSON.stringify(key);
+  await transaction.$queryRaw`
+    WITH lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+    )
+    SELECT 1 FROM lock
+  `;
+}
+
+/** The Booking_active_slot_key partial unique index rejected a second active booking for the slot. */
+function isSlotUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+}
 
 export const createBookingSchema = z.object({
   barber: z.string().trim().min(1).max(100),
@@ -21,10 +42,12 @@ bookingsRouter.get("/availability", async (request, response) => {
   if (!parsed.success) { response.status(400).json({ error: "Odaberite barbera i datum" }); return; }
   const dayStart = new Date(parsed.data.from);
   const dayEnd = new Date(parsed.data.to);
+  const windowMs = dayEnd.getTime() - dayStart.getTime();
+  if (!(windowMs > 0 && windowMs <= MAX_AVAILABILITY_WINDOW_MS)) { response.status(400).json({ error: "Odaberite ispravan dan" }); return; }
   const barberExists = await prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } });
   if (!barberExists) { response.status(400).json({ error: "Odaberite ispravnog barbera" }); return; }
   const bookings = await prisma.booking.findMany({
-    where: { barber: parsed.data.barber, startsAt: { gte: dayStart, lt: dayEnd }, status: { in: ["PENDING", "CONFIRMED"] } },
+    where: { barber: parsed.data.barber, startsAt: { gte: dayStart, lt: dayEnd }, status: { in: [...ACTIVE_STATUSES] } },
     select: { startsAt: true },
   });
   response.json({ booked: bookings.map(({ startsAt }) => startsAt.toISOString()) });
@@ -48,56 +71,74 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
     return;
   }
 
+  if (!isWithinBookingHorizon(startsAt)) {
+    response.status(400).json({ error: `Termin možete rezervisati najviše ${BOOKING_HORIZON_DAYS} dana unaprijed` });
+    return;
+  }
+
   const account = request.user;
   if (!account) {
     response.status(401).json({ error: "Potrebna je prijava" });
     return;
   }
 
-  const booking = await prisma.$transaction(async (transaction) => {
-    // Serialize booking attempts for this barber and exact time. The transaction
-    // lock stays held until the conflict check and insert have both completed.
-    const lockKey = JSON.stringify([parsed.data.barber, startsAt.toISOString()]);
-    await transaction.$queryRaw`
-      WITH lock AS MATERIALIZED (
-        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
-      )
-      SELECT 1 FROM lock
-    `;
+  let result;
+  try {
+    result = await prisma.$transaction(async (transaction) => {
+      // Lock order is always user, then slot, so concurrent requests cannot deadlock.
+      // The user lock makes the active-booking count and the insert atomic per account.
+      await takeLock(transaction, ["user", account.id]);
+      const activeBookings = await transaction.booking.count({
+        where: { userId: account.id, status: { in: [...ACTIVE_STATUSES] }, startsAt: { gt: new Date() } },
+      });
+      if (activeBookings >= MAX_ACTIVE_BOOKINGS_PER_USER) return { kind: "limit" } as const;
 
-    const conflict = await transaction.booking.findFirst({
-      where: { barber: parsed.data.barber, startsAt, status: { in: ["PENDING", "CONFIRMED"] } },
-      select: { id: true },
+      // Serialize booking attempts for this barber and exact time. The transaction
+      // lock stays held until the conflict check and insert have both completed.
+      await takeLock(transaction, [parsed.data.barber, startsAt.toISOString()]);
+      const conflict = await transaction.booking.findFirst({
+        where: { barber: parsed.data.barber, startsAt, status: { in: [...ACTIVE_STATUSES] } },
+        select: { id: true },
+      });
+      if (conflict) return { kind: "taken" } as const;
+
+      const booking = await transaction.booking.create({
+        data: {
+          name: account.name,
+          phone: account.phone,
+          barber: parsed.data.barber,
+          service: parsed.data.service,
+          startsAt,
+          notes: parsed.data.notes ?? null,
+          userId: account.id,
+        },
+        select: {
+          id: true,
+          name: true,
+          barber: true,
+          service: true,
+          startsAt: true,
+          status: true,
+          createdAt: true,
+        },
+      });
+      return { kind: "created", booking } as const;
     });
-    if (conflict) return null;
+  } catch (error) {
+    if (!isSlotUniqueViolation(error)) throw error;
+    result = { kind: "taken" } as const;
+  }
 
-    return transaction.booking.create({
-      data: {
-        name: account.name,
-        phone: account.phone,
-        barber: parsed.data.barber,
-        service: parsed.data.service,
-        startsAt,
-        notes: parsed.data.notes ?? null,
-        userId: account.id,
-      },
-      select: {
-        id: true,
-        name: true,
-        barber: true,
-        service: true,
-        startsAt: true,
-        status: true,
-        createdAt: true,
-      },
-    });
-  });
-
-  if (!booking) {
-    response.status(409).json({ error: "Ovaj termin je upravo zauzet. Odaberite drugi." });
+  if (result.kind === "limit") {
+    response.status(409).json({ error: `Možete imati najviše ${MAX_ACTIVE_BOOKINGS_PER_USER} aktivne rezervacije. Sačekajte da prođe neki od zakazanih termina.` });
+    return;
+  }
+  if (result.kind === "taken") {
+    response.status(409).json({ error: SLOT_TAKEN_ERROR });
     return;
   }
 
+  const { booking } = result;
   response.status(201).json({ booking });
 });
 
@@ -122,19 +163,24 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
     response.status(400).json({ error: "Odaberite budući termin od 30 minuta između 10:00 i 20:00" });
     return;
   }
-  const booking = await prisma.$transaction(async (transaction) => {
-    const lockKey = JSON.stringify([barber, startsAt.toISOString()]);
-    await transaction.$queryRaw`WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))) SELECT 1 FROM lock`;
-    const conflict = await transaction.booking.findFirst({
-      where: { barber, startsAt, status: { in: ["PENDING", "CONFIRMED"] } }, select: { id: true },
+  let booking;
+  try {
+    booking = await prisma.$transaction(async (transaction) => {
+      await takeLock(transaction, [barber, startsAt.toISOString()]);
+      const conflict = await transaction.booking.findFirst({
+        where: { barber, startsAt, status: { in: [...ACTIVE_STATUSES] } }, select: { id: true },
+      });
+      if (conflict) return null;
+      return transaction.booking.create({
+        data: { name: parsed.data.name, phone: parsed.data.phone, barber, service: parsed.data.service, startsAt, notes: parsed.data.notes ?? null, status: "CONFIRMED" },
+      });
     });
-    if (conflict) return null;
-    return transaction.booking.create({
-      data: { name: parsed.data.name, phone: parsed.data.phone, barber, service: parsed.data.service, startsAt, notes: parsed.data.notes ?? null, status: "CONFIRMED" },
-    });
-  });
+  } catch (error) {
+    if (!isSlotUniqueViolation(error)) throw error;
+    booking = null;
+  }
   if (!booking) {
-    response.status(409).json({ error: "Ovaj termin je upravo zauzet. Odaberite drugi." });
+    response.status(409).json({ error: SLOT_TAKEN_ERROR });
     return;
   }
   response.status(201).json({ booking });

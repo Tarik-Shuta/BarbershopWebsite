@@ -30,6 +30,12 @@ model User {
   createdAt    DateTime  @default(now())
 }
 
+// A partial unique index, Booking_active_slot_key, created by raw SQL in the
+// 20261208120000_booking_active_slot_unique migration, enforces one PENDING or
+// CONFIRMED booking per (barber, startsAt). Prisma cannot express partial
+// indexes; Prisma 6.12 ignores it when diffing (checked with `prisma migrate diff`),
+// but if a generated migration ever contains `DROP INDEX "Booking_active_slot_key"`,
+// delete that line before applying it.
 model Booking {
   id        String        @id @default(cuid())
   name      String

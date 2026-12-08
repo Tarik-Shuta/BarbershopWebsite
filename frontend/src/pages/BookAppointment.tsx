@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
-import { localDateTime, localMidnight, nextDate, today } from "../lib/dates.ts";
+import { addDays, localDateTime, localMidnight, nextDate, today } from "../lib/dates.ts";
 import { loadServices, type Service } from "../lib/services.ts";
 const slots = Array.from(
   { length: 20 },
@@ -25,6 +25,7 @@ export default function BookAppointment() {
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
+  const [rules, setRules] = useState<{ horizonDays: number; maxActiveBookings: number } | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -37,6 +38,18 @@ export default function BookAppointment() {
       setServices(items);
       setService((current) => current || items[0]?.name || "");
     }).catch(() => { if (active) setError("Usluge trenutno nisu dostupne. Pokušajte ponovo."); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void api("/booking-rules").then(async (response) => {
+      if (!response.ok) return;
+      const result = await response.json() as { horizonDays?: number; maxActiveBookings?: number };
+      if (active && result.horizonDays && result.maxActiveBookings) {
+        setRules({ horizonDays: result.horizonDays, maxActiveBookings: result.maxActiveBookings });
+      }
+    }).catch(() => undefined); // The backend still enforces the rules; this only shapes the form.
     return () => { active = false; };
   }, []);
 
@@ -145,8 +158,13 @@ export default function BookAppointment() {
           </h1>
           <p className="mt-3 text-white/60">
             Izaberite barbera, datum i slobodan termin od 30 minuta. Radno
-            vrijeme za rezervacije je 10:00–20:00.
+            vrijeme za rezervacije je 10:00–20:00 (sarajevsko vrijeme).
           </p>
+          {rules && (
+            <p className="mt-2 text-sm text-white/50">
+              Termin možete zakazati najviše {rules.horizonDays} dana unaprijed, a istovremeno možete imati najviše {rules.maxActiveBookings} aktivne rezervacije.
+            </p>
+          )}
         </div>
 
         {session.ready && !session.user && !session.error ? (
@@ -201,6 +219,7 @@ export default function BookAppointment() {
                   className={input}
                   type="date"
                   min={today()}
+                  max={rules ? addDays(today(), rules.horizonDays) : undefined}
                   required
                   value={date}
                   onChange={(e) => {

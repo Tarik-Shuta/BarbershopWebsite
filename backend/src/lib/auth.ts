@@ -14,10 +14,12 @@ if (process.env.NODE_ENV === "production" && Buffer.byteLength(tokenSecret) < 32
 const AUTH_COOKIE = "urban_auth";
 const AUTH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60;
 
+// The frontend reaches the API through a same-origin /api proxy (Vite in dev, a
+// host rewrite in production), so this is a first-party cookie and Lax suffices.
+// SameSite=None cross-site cookies are blocked by Safari and partitioned by Firefox.
 function authCookie(token: string, secure: boolean, maxAge = AUTH_COOKIE_MAX_AGE) {
-  const sameSite = secure ? "None" : "Lax";
   const secureAttribute = secure ? "; Secure" : "";
-  return `${AUTH_COOKIE}=${token}; HttpOnly; Path=/api; SameSite=${sameSite}; Max-Age=${maxAge}${secureAttribute}`;
+  return `${AUTH_COOKIE}=${token}; HttpOnly; Path=/api; SameSite=Lax; Max-Age=${maxAge}${secureAttribute}`;
 }
 
 export function setAuthCookie(request: Request, response: Response, token: string) {

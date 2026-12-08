@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useSession, logout } from "../lib/session.ts";
-import { dateInput, dateRange, localDateTime } from "../lib/dates.ts";
+import { SHOP_TIME_ZONE, dateInput, dateRange, localDateTime, today } from "../lib/dates.ts";
 import { loadServices, type Service } from "../lib/services.ts";
 
 type Booking = {
@@ -17,12 +17,13 @@ type Booking = {
 
 const clock = (value: string) =>
   new Intl.DateTimeFormat("bs-BA", {
+    timeZone: SHOP_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
 
 const calendarDate = (value: string) =>
-  new Intl.DateTimeFormat("bs-BA", { dateStyle: "full" }).format(
+  new Intl.DateTimeFormat("bs-BA", { dateStyle: "full", timeZone: SHOP_TIME_ZONE }).format(
     new Date(value),
   );
 
@@ -33,14 +34,14 @@ export default function BarberDashboard() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [schedule, setSchedule] = useState<Booking[]>([]);
   const [history, setHistory] = useState<Booking[]>([]);
-  const [scheduleDate, setScheduleDate] = useState(dateInput(new Date()));
+  const [scheduleDate, setScheduleDate] = useState(today);
   const [error, setError] = useState("");
   const [showManualForm, setShowManualForm] = useState(false);
   const [manualName, setManualName] = useState("");
   const [manualPhone, setManualPhone] = useState("");
   const [manualService, setManualService] = useState("");
   const [services, setServices] = useState<Service[]>([]);
-  const [manualDate, setManualDate] = useState(dateInput(new Date()));
+  const [manualDate, setManualDate] = useState(today);
 
   useEffect(() => {
     let active = true;
@@ -275,7 +276,7 @@ export default function BarberDashboard() {
             <label className="text-sm text-white/70">Ime i prezime<input required maxLength={100} value={manualName} onChange={e => setManualName(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70">Telefon<input required maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{services.map(service => <option key={service.name}>{service.name}</option>)}</select></label>
-            <label className="text-sm text-white/70">Datum<input required type="date" min={dateInput(new Date())} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
+            <label className="text-sm text-white/70">Datum<input required type="date" min={today()} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">{manualAvailabilityError ? "Termini nisu dostupni" : "Odaberite vrijeme"}</option>{!manualAvailabilityError && slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
             <button disabled={manualBusy} className="rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>
           </form>}

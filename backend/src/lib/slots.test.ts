@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isValidBookingSlot } from "./slots.js";
+import { isValidBookingSlot, isWithinBookingHorizon } from "./slots.js";
 
 test("accepts a future slot on a 30-minute boundary", () => {
   assert.equal(isValidBookingSlot(new Date("2026-01-15T09:00:00Z"), new Date("2026-01-15T08:00:00Z")), true);
@@ -48,4 +48,15 @@ test("validates the instant independently of its ISO offset", () => {
   assert.equal(summerZ.getTime(), summerOffset.getTime());
   assert.equal(isValidBookingSlot(summerZ, now), true);
   assert.equal(isValidBookingSlot(summerOffset, now), true);
+});
+
+test("accepts bookings up to the last day of the horizon in shop time", () => {
+  const now = new Date("2026-01-15T22:30:00Z"); // 23:30 on 15 Jan in Sarajevo
+  assert.equal(isWithinBookingHorizon(new Date("2026-02-14T18:30:00Z"), now), true); // 14 Feb, day 30
+  assert.equal(isWithinBookingHorizon(new Date("2026-02-15T09:00:00Z"), now), false); // 15 Feb, day 31
+});
+
+test("counts horizon days by Sarajevo calendar date, not UTC", () => {
+  const now = new Date("2026-01-15T23:30:00Z"); // already 16 Jan in Sarajevo
+  assert.equal(isWithinBookingHorizon(new Date("2026-02-15T09:00:00Z"), now), true); // 15 Feb, day 30
 });

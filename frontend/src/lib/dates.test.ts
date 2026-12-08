@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dateRange, localDateTime, localMidnight, nextDate } from "./dates.ts";
+import { addDays, dateInput, dateRange, localDateTime, localMidnight, nextDate } from "./dates.ts";
 
-process.env.TZ = "Europe/Sarajevo";
+// Run in a different browser time zone to prove results follow shop time, not local time.
+process.env.TZ = "America/New_York";
 
 test("date range uses local wall time and the correct winter offset", () => {
   assert.deepEqual(dateRange("2026-01-15"), {
@@ -31,3 +32,20 @@ test("date helpers preserve local calendar date when creating appointments", () 
   assert.equal(nextDate("2026-03-29"), "2026-03-30");
 });
 
+
+test("calendar arithmetic crosses month and year boundaries", () => {
+  assert.equal(nextDate("2026-01-31"), "2026-02-01");
+  assert.equal(nextDate("2026-12-31"), "2027-01-01");
+  assert.equal(addDays("2026-12-08", 30), "2027-01-07");
+});
+
+test("dateInput gives the Sarajevo calendar date of an instant", () => {
+  assert.equal(dateInput(new Date("2026-01-15T23:30:00Z")), "2026-01-16");
+  assert.equal(dateInput(new Date("2026-07-15T21:59:00Z")), "2026-07-15");
+  assert.equal(dateInput(new Date("2026-07-15T22:00:00Z")), "2026-07-16");
+});
+
+test("slot times keep the Sarajevo offset across the autumn transition", () => {
+  assert.equal(localDateTime("2026-10-24", "10:00"), "2026-10-24T10:00:00+02:00");
+  assert.equal(localDateTime("2026-10-25", "10:00"), "2026-10-25T10:00:00+01:00");
+});

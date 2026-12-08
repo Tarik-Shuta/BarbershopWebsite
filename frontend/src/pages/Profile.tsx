@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
+import { SHOP_TIME_ZONE } from "../lib/dates.ts";
 
 type Booking = {
   id: string;
@@ -13,10 +14,11 @@ type Booking = {
 const dateTime = new Intl.DateTimeFormat("bs-BA", {
   dateStyle: "medium",
   timeStyle: "short",
+  timeZone: SHOP_TIME_ZONE,
 });
 
-const dayFormat = new Intl.DateTimeFormat("bs-BA", { day: "numeric" });
-const monthFormat = new Intl.DateTimeFormat("bs-BA", { month: "short" });
+const dayFormat = new Intl.DateTimeFormat("bs-BA", { day: "numeric", timeZone: SHOP_TIME_ZONE });
+const monthFormat = new Intl.DateTimeFormat("bs-BA", { month: "short", timeZone: SHOP_TIME_ZONE });
 
 const statusLabels: Record<Booking["status"], string> = {
   PENDING: "Na čekanju",

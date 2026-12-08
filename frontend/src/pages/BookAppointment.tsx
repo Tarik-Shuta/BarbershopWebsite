@@ -21,6 +21,7 @@ export default function BookAppointment() {
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
   const [booked, setBooked] = useState<string[]>([]);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,11 +59,18 @@ export default function BookAppointment() {
       `/bookings/availability?barber=${encodeURIComponent(barber)}&from=${encodeURIComponent(localMidnight(date))}&to=${encodeURIComponent(localMidnight(nextDate(date)))}`,
     )
       .then(async (response) => {
+        if (!response.ok) throw new Error();
         const result = (await response.json()) as { booked?: string[] };
-        if (active) setBooked(result.booked ?? []);
+        if (active) {
+          setBooked(result.booked ?? []);
+          setAvailabilityError(false);
+        }
       })
       .catch(() => {
-        if (active) setBooked([]);
+        if (active) {
+          setBooked([]);
+          setAvailabilityError(true);
+        }
       });
 
     return () => {
@@ -70,7 +78,7 @@ export default function BookAppointment() {
     };
   }, [barber, date]);
 
-  const available = slots.filter((slot) => {
+  const available = availabilityError ? [] : slots.filter((slot) => {
     const start = new Date(localDateTime(date, slot));
     return start > new Date() && !booked.includes(start.toISOString());
   });
@@ -209,12 +217,14 @@ export default function BookAppointment() {
                   required
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  disabled={!date || !barber}
+                  disabled={!date || !barber || availabilityError}
                 >
                   <option value="" disabled>
                     {!date || !barber
                       ? "Prvo izaberite barbera i datum"
-                      : "Odaberite vrijeme"}
+                      : availabilityError
+                        ? "Termini nisu dostupni"
+                        : "Odaberite vrijeme"}
                   </option>
                   {available.map((slot) => (
                     <option key={slot} value={slot}>
@@ -222,6 +232,7 @@ export default function BookAppointment() {
                     </option>
                   ))}
                 </select>
+                {availabilityError && <span role="alert" className="mt-2 block text-rose-300">Slobodne termine nije moguće učitati. Pokušajte ponovo.</span>}
               </label>
               <label className="block text-sm text-white/80 sm:col-span-2">
                 Napomena <span className="font-normal text-white/45">(opcionalno)</span>

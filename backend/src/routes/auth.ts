@@ -34,7 +34,7 @@ export const authRouter = Router();
 authRouter.post("/register", limitRegistrationAttempts, async (request, response) => {
   const parsed = registerSchema.safeParse(request.body);
   if (!parsed.success) {
-    response.status(400).json({ error: "Invalid registration details", details: parsed.error.issues });
+    response.status(400).json({ error: "Podaci za registraciju nisu ispravni", details: parsed.error.issues });
     return;
   }
 
@@ -51,7 +51,7 @@ authRouter.post("/register", limitRegistrationAttempts, async (request, response
     });
   } catch (error) {
     if (isDuplicateEmail(error)) {
-      response.status(409).json({ error: "An account with this email already exists" });
+      response.status(409).json({ error: "Račun sa ovim emailom već postoji" });
       return;
     }
     throw error;
@@ -63,7 +63,7 @@ authRouter.post("/register", limitRegistrationAttempts, async (request, response
 authRouter.post("/login", limitLoginAttempts, async (request, response) => {
   const parsed = credentialsSchema.safeParse(request.body);
   if (!parsed.success) {
-    response.status(400).json({ error: "Invalid email or password" });
+    response.status(400).json({ error: "Pogrešan email ili lozinka" });
     return;
   }
 
@@ -73,7 +73,7 @@ authRouter.post("/login", limitLoginAttempts, async (request, response) => {
   });
   const passwordMatches = await verifyPassword(parsed.data.password, account?.passwordHash ?? "");
   if (!account || !passwordMatches) {
-    response.status(401).json({ error: "Invalid email or password" });
+    response.status(401).json({ error: "Pogrešan email ili lozinka" });
     return;
   }
 

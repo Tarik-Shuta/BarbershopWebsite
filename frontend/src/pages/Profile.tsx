@@ -146,7 +146,7 @@ export default function Profile() {
       .filter((booking) => booking.status === "CONFIRMED" && new Date(booking.startsAt).getTime() <= now)
       .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
   const upcoming = bookings
-      .filter((booking) => booking.status !== "DECLINED" && new Date(booking.startsAt).getTime() > now)
+      .filter((booking) => new Date(booking.startsAt).getTime() > now)
       .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
 
   const initials = session.user.name
@@ -209,7 +209,7 @@ export default function Profile() {
             <ListCard
                 id="upcoming-heading"
                 title="Naredni termini"
-                count={loading ? undefined : upcoming.length}
+                count={loading ? undefined : upcoming.filter((booking) => booking.status !== "DECLINED").length}
             >
               {loading ? (
                   <Message>Učitavanje termina…</Message>

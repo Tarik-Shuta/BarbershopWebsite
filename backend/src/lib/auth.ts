@@ -93,19 +93,19 @@ export async function requireAuth(request: Request, response: Response, next: Ne
     const origin = request.header("origin");
     const allowedOrigins = getFrontendUrls();
     if (!origin || !allowedOrigins.includes(origin)) {
-      response.status(403).json({ error: "Request origin is not allowed" });
+      response.status(403).json({ error: "Zahtjev nije dozvoljen sa ove adrese" });
       return;
     }
   }
 
   if (!token) {
-    response.status(401).json({ error: "Authentication is required" });
+    response.status(401).json({ error: "Potrebna je prijava" });
     return;
   }
 
   const [payload, signature] = token.split(".");
   if (!payload || !signature || !hasValidSignature(payload, signature)) {
-    response.status(401).json({ error: "Invalid authentication token" });
+    response.status(401).json({ error: "Prijava nije važeća. Prijavite se ponovo." });
     return;
   }
 
@@ -113,12 +113,12 @@ export async function requireAuth(request: Request, response: Response, next: Ne
   try {
     decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { id?: string; exp?: number };
   } catch {
-    response.status(401).json({ error: "Invalid or expired authentication token" });
+    response.status(401).json({ error: "Prijava je istekla ili nije važeća. Prijavite se ponovo." });
     return;
   }
 
   if (!decoded.id || !decoded.exp || decoded.exp < Date.now()) {
-    response.status(401).json({ error: "Invalid or expired authentication token" });
+    response.status(401).json({ error: "Prijava je istekla ili nije važeća. Prijavite se ponovo." });
     return;
   }
 
@@ -127,7 +127,7 @@ export async function requireAuth(request: Request, response: Response, next: Ne
     select: { id: true, name: true, email: true, phone: true, role: true, barberName: true },
   });
   if (!user) {
-    response.status(401).json({ error: "Invalid or expired authentication token" });
+    response.status(401).json({ error: "Prijava je istekla ili nije važeća. Prijavite se ponovo." });
     return;
   }
 
@@ -151,7 +151,7 @@ export async function optionalAuth(request: Request, response: Response, next: N
 
 export function requireBarber(request: Request, response: Response, next: NextFunction) {
   if (request.user?.role !== "BARBER" || !request.user.barberName) {
-    response.status(403).json({ error: "Barber access is required" });
+    response.status(403).json({ error: "Pristup je dozvoljen samo barberima" });
     return;
   }
   next();

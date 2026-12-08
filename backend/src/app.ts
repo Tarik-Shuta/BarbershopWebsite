@@ -92,7 +92,7 @@ app.use("/api/bookings", bookingsRouter);
 // 404 handler
 app.use((_request: Request, response: Response) => {
   response.status(404).json({
-    error: "Route not found",
+    error: "Ruta nije pronađena",
   });
 });
 
@@ -113,27 +113,27 @@ app.use(
 
       if (errorType === "entity.parse.failed") {
         response.status(400).json({
-          error: "Invalid JSON request body",
+          error: "Neispravan JSON u zahtjevu",
         });
         return;
       }
 
       if (errorType === "entity.too.large") {
         response.status(413).json({
-          error: "Request body too large",
+          error: "Zahtjev je prevelik",
         });
         return;
       }
 
       if (error instanceof DisallowedOriginError) {
-        response.status(403).json({ error: "Origin not allowed" });
+        response.status(403).json({ error: "Zahtjev nije dozvoljen sa ove adrese" });
         return;
       }
 
       console.error("API request failed:", error);
 
       response.status(500).json({
-        error: "Internal server error",
+        error: "Greška na serveru. Pokušajte ponovo.",
       });
     }
 );

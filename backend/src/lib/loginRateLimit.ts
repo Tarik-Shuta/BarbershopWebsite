@@ -23,7 +23,7 @@ function limitAttempts(request: Request, response: Response, next: NextFunction,
   if (limitedIndex !== -1) {
     const limitedBucket = buckets[limitedIndex]!;
     response.setHeader("Retry-After", String(Math.ceil((limitedBucket.expiresAt - now) / 1000)));
-    response.status(429).json({ error: "Too many login attempts. Try again later." });
+    response.status(429).json({ error: `Previše pokušaja ${scope === "login" ? "prijave" : "registracije"}. Pokušajte ponovo kasnije.` });
     return;
   }
 
@@ -33,7 +33,7 @@ function limitAttempts(request: Request, response: Response, next: NextFunction,
       if (trackedBucket.expiresAt <= now) attemptsByIp.delete(trackedKey);
     }
     if (attemptsByIp.size >= MAX_TRACKED_KEYS) {
-      response.status(503).json({ error: "Login is temporarily unavailable. Try again shortly." });
+      response.status(503).json({ error: "Usluga je privremeno nedostupna. Pokušajte ponovo uskoro." });
       return;
     }
     const bucket = { attempts: 0, expiresAt: now + WINDOW_MS };

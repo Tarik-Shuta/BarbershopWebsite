@@ -18,11 +18,11 @@ const decisionSchema = z.object({ status: z.enum(["CONFIRMED", "DECLINED"]) });
 
 bookingsRouter.get("/availability", async (request, response) => {
   const parsed = z.object({ barber: z.string().min(1), from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) }).safeParse(request.query);
-  if (!parsed.success) { response.status(400).json({ error: "Choose a barber and date" }); return; }
+  if (!parsed.success) { response.status(400).json({ error: "Odaberite barbera i datum" }); return; }
   const dayStart = new Date(parsed.data.from);
   const dayEnd = new Date(parsed.data.to);
   const barberExists = await prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } });
-  if (!barberExists) { response.status(400).json({ error: "Choose a valid barber" }); return; }
+  if (!barberExists) { response.status(400).json({ error: "Odaberite ispravnog barbera" }); return; }
   const bookings = await prisma.booking.findMany({
     where: { barber: parsed.data.barber, startsAt: { gte: dayStart, lt: dayEnd }, status: { in: ["PENDING", "CONFIRMED"] } },
     select: { startsAt: true },
@@ -34,23 +34,23 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   const parsed = createBookingSchema.safeParse(request.body);
 
   if (!parsed.success) {
-    response.status(400).json({ error: "Invalid booking details", details: parsed.error.issues });
+    response.status(400).json({ error: "Podaci za rezervaciju nisu ispravni", details: parsed.error.issues });
     return;
   }
 
   const barberExists = await prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } });
   const validService = SERVICES.some(({ name }) => name === parsed.data.service);
-  if (!barberExists || !validService) { response.status(400).json({ error: "Invalid booking details" }); return; }
+  if (!barberExists || !validService) { response.status(400).json({ error: "Podaci za rezervaciju nisu ispravni" }); return; }
 
   const startsAt = new Date(parsed.data.startsAt);
   if (!isValidBookingSlot(startsAt)) {
-    response.status(400).json({ error: "Choose a future 30-minute slot between 10:00 and 20:00" });
+    response.status(400).json({ error: "Odaberite budući termin od 30 minuta između 10:00 i 20:00" });
     return;
   }
 
   const account = request.user;
   if (!account) {
-    response.status(401).json({ error: "Authentication is required" });
+    response.status(401).json({ error: "Potrebna je prijava" });
     return;
   }
 
@@ -94,7 +94,7 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   });
 
   if (!booking) {
-    response.status(409).json({ error: "That slot has just been booked. Please choose another." });
+    response.status(409).json({ error: "Ovaj termin je upravo zauzet. Odaberite drugi." });
     return;
   }
 
@@ -109,17 +109,17 @@ const barberBookingSchema = createBookingSchema.omit({ barber: true }).extend({
 bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request, response) => {
   const parsed = barberBookingSchema.safeParse(request.body);
   if (!parsed.success) {
-    response.status(400).json({ error: "Invalid booking details", details: parsed.error.issues });
+    response.status(400).json({ error: "Podaci za rezervaciju nisu ispravni", details: parsed.error.issues });
     return;
   }
   if (!SERVICES.some(({ name }) => name === parsed.data.service)) {
-    response.status(400).json({ error: "Invalid booking details" });
+    response.status(400).json({ error: "Podaci za rezervaciju nisu ispravni" });
     return;
   }
   const barber = request.user!.barberName!;
   const startsAt = new Date(parsed.data.startsAt);
   if (!isValidBookingSlot(startsAt)) {
-    response.status(400).json({ error: "Choose a future 30-minute slot between 10:00 and 20:00" });
+    response.status(400).json({ error: "Odaberite budući termin od 30 minuta između 10:00 i 20:00" });
     return;
   }
   const booking = await prisma.$transaction(async (transaction) => {
@@ -134,7 +134,7 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
     });
   });
   if (!booking) {
-    response.status(409).json({ error: "That slot has just been booked. Please choose another." });
+    response.status(409).json({ error: "Ovaj termin je upravo zauzet. Odaberite drugi." });
     return;
   }
   response.status(201).json({ booking });
@@ -176,7 +176,7 @@ bookingsRouter.get("/schedule", requireAuth, requireBarber, async (request, resp
     to: z.iso.datetime({ offset: true }),
   }).safeParse(request.query);
   if (!parsed.success || new Date(parsed.data.to) <= new Date(parsed.data.from)) {
-    response.status(400).json({ error: "Choose a valid day" });
+    response.status(400).json({ error: "Odaberite ispravan dan" });
     return;
   }
 
@@ -184,7 +184,7 @@ bookingsRouter.get("/schedule", requireAuth, requireBarber, async (request, resp
     where: {
       barber: request.user!.barberName!,
       status: "CONFIRMED",
-      startsAt: { gte: new Date(Math.max(new Date(parsed.data.from).getTime(), Date.now())), lt: new Date(parsed.data.to) },
+      startsAt: { gte: new Date(parsed.data.from), lt: new Date(parsed.data.to) },
     },
     orderBy: { startsAt: "asc" },
   });
@@ -193,9 +193,9 @@ bookingsRouter.get("/schedule", requireAuth, requireBarber, async (request, resp
 
 bookingsRouter.patch("/:id/decision", requireAuth, requireBarber, async (request, response) => {
   const parsed = decisionSchema.safeParse(request.body);
-  if (!parsed.success) { response.status(400).json({ error: "Choose accept or decline" }); return; }
+  if (!parsed.success) { response.status(400).json({ error: "Odaberite prihvatanje ili odbijanje" }); return; }
   const bookingId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
-  if (!bookingId) { response.status(404).json({ error: "Booking not found" }); return; }
+  if (!bookingId) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
   const barber = request.user!.barberName!;
   const result = await prisma.booking.updateMany({
     where: { id: bookingId, barber, status: "PENDING" },
@@ -203,8 +203,8 @@ bookingsRouter.patch("/:id/decision", requireAuth, requireBarber, async (request
   });
   if (result.count === 0) {
     const booking = await prisma.booking.findFirst({ where: { id: bookingId, barber }, select: { id: true } });
-    if (!booking) { response.status(404).json({ error: "Booking not found" }); return; }
-    response.status(409).json({ error: "This booking has already been decided" });
+    if (!booking) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
+    response.status(409).json({ error: "O ovoj rezervaciji je već odlučeno" });
     return;
   }
   const updated = await prisma.booking.findUnique({ where: { id: bookingId } });

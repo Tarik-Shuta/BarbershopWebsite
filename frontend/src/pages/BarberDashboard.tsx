@@ -53,6 +53,7 @@ export default function BarberDashboard() {
   }, []);
   const [manualTime, setManualTime] = useState("");
   const [manualBooked, setManualBooked] = useState<string[]>([]);
+  const [manualAvailabilityError, setManualAvailabilityError] = useState(false);
   const [manualBusy, setManualBusy] = useState(false);
 
   useEffect(() => {
@@ -61,9 +62,18 @@ export default function BarberDashboard() {
     const range = dateRange(manualDate);
     void api(`/bookings/availability?barber=${encodeURIComponent(session.user.barberName ?? "")}&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`)
       .then(async response => {
+        if (!response.ok) throw new Error();
         const result = await response.json() as { booked?: string[] };
-        if (active) setManualBooked(result.booked ?? []);
-      }).catch(() => { if (active) setManualBooked([]); });
+        if (!active) return;
+        setManualBooked(result.booked ?? []);
+        setManualAvailabilityError(false);
+      }).catch(() => {
+        if (!active) return;
+        setManualBooked([]);
+        setManualAvailabilityError(true);
+        setManualTime("");
+        setError("Slobodne termine nije moguće učitati. Pokušajte ponovo.");
+      });
     return () => { active = false; };
   }, [manualDate, session.ready, session.user?.barberName, session.user?.role]);
 
@@ -114,7 +124,7 @@ export default function BarberDashboard() {
     };
 
     if (!response.ok)
-      throw new Error(result.error ?? "Nije moguće učitate prošle termine");
+      throw new Error(result.error ?? "Nije moguće učitati prošle termine");
     return result.bookings ?? [];
   }, []);
 
@@ -190,14 +200,20 @@ export default function BarberDashboard() {
   }, [fetchHistory, session.ready, session.user?.role]);
 
   async function decide(id: string, status: "CONFIRMED" | "DECLINED") {
-    const response = await api(`/bookings/${id}/decision`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
-    });
+    setError("");
+    try {
+      const response = await api(`/bookings/${id}/decision`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
 
-    if (!response.ok) {
-      const result = (await response.json()) as { error?: string };
-      setError(result.error ?? "Nije moguće ažurirati termin");
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(result.error ?? "Nije moguće ažurirati termin");
+        return;
+      }
+    } catch {
+      setError("Nije moguće povezati se sa serverom.");
       return;
     }
 
@@ -260,7 +276,7 @@ export default function BarberDashboard() {
             <label className="text-sm text-white/70">Telefon<input required maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
             <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{services.map(service => <option key={service.name}>{service.name}</option>)}</select></label>
             <label className="text-sm text-white/70">Datum<input required type="date" min={dateInput(new Date())} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
-            <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">Odaberite vrijeme</option>{slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
+            <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">{manualAvailabilityError ? "Termini nisu dostupni" : "Odaberite vrijeme"}</option>{!manualAvailabilityError && slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
             <button disabled={manualBusy} className="rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>
           </form>}
         </div>}
@@ -311,7 +327,7 @@ export default function BarberDashboard() {
             ))}
             {!schedule.length && (
               <p className="py-6 text-sm text-white/55">
-                Trenutno nema prihvaćenih termina za danas.
+                Nema prihvaćenih termina za odabrani dan.
               </p>
             )}
           </div>
@@ -388,7 +404,7 @@ export default function BarberDashboard() {
               >
                 <div>
                   <p className="text-sm text-white/55">
-                    {calendarDate(booking.startsAt)} at {clock(booking.startsAt)}
+                    {calendarDate(booking.startsAt)} u {clock(booking.startsAt)}
                   </p>
                   <p className="font-medium text-white">
                     {booking.name}{" "}

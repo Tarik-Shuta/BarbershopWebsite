@@ -25,11 +25,11 @@ async function postJson(body: string): Promise<Response> {
 test("returns a client error for malformed JSON request bodies", async () => {
   const response = await postJson("{invalid");
   assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { error: "Invalid JSON request body" });
+  assert.deepEqual(await response.json(), { error: "Neispravan JSON u zahtjevu" });
 });
 
 test("returns a payload-too-large response for oversized request bodies", async () => {
   const response = await postJson(JSON.stringify({ notes: "x".repeat(11_000) }));
   assert.equal(response.status, 413);
-  assert.deepEqual(await response.json(), { error: "Request body too large" });
+  assert.deepEqual(await response.json(), { error: "Zahtjev je prevelik" });
 });

@@ -25,6 +25,7 @@ test("rejects seconds and milliseconds", () => {
 
 test("accepts the 19:30 closing slot and rejects 20:00 in winter and summer", () => {
   const now = new Date("2026-01-15T08:00:00Z");
+  assert.equal(isValidBookingSlot(new Date("2026-01-15T19:00:00+01:00"), now), true);
   assert.equal(isValidBookingSlot(new Date("2026-01-15T19:30:00+01:00"), now), true);
   assert.equal(isValidBookingSlot(new Date("2026-01-15T20:00:00+01:00"), now), false);
   assert.equal(isValidBookingSlot(new Date("2026-07-15T19:30:00+02:00"), now), true);

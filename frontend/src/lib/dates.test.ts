@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, dateInput, dateRange, localDateTime, localMidnight, nextDate } from "./dates.ts";
+import { addDays, dateInput, daysBetween, dayChip, longDate, dateRange, localDateTime, localMidnight, nextDate } from "./dates.ts";
 
 // Run in a different browser time zone to prove results follow shop time, not local time.
 process.env.TZ = "America/New_York";
@@ -57,4 +57,18 @@ test("empty or malformed input yields an empty string instead of throwing", () =
   assert.equal(nextDate(""), "");
   assert.deepEqual(dateRange(""), { from: "", to: "" });
   assert.equal(Number.isNaN(new Date(localDateTime("", "10:00")).getTime()), true);
+});
+
+test("dayChip and longDate name the calendar day in Bosnian, whatever the browser's zone", () => {
+  assert.deepEqual(dayChip("2026-12-09"), { weekday: "sri", day: "9", month: "dec" });
+  assert.equal(longDate("2026-12-09"), "srijeda, 9. decembar");
+  assert.equal(dayChip(""), null);
+  assert.equal(longDate("bad"), "");
+});
+
+test("daysBetween counts calendar days, including across month ends", () => {
+  assert.equal(daysBetween("2026-12-08", "2026-12-08"), 0);
+  assert.equal(daysBetween("2026-12-08", "2026-12-09"), 1);
+  assert.equal(daysBetween("2026-12-30", "2027-01-02"), 3);
+  assert.ok(Number.isNaN(daysBetween("", "2026-12-08")));
 });

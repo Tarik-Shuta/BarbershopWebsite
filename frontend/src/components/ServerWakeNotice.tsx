@@ -47,7 +47,7 @@ export default function ServerWakeNotice() {
         <div
             role="status"
             aria-live="polite"
-            className="server-wake-enter pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex justify-center px-4"
+            className="server-wake-enter pointer-events-none fixed inset-x-0 bottom-5 z-60 flex justify-center px-4"
         >
             <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-2xl border border-cyan-300/20 bg-[#071c33]/90 text-left shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] backdrop-blur-xl">
                 <div className="flex items-start gap-4 p-4">

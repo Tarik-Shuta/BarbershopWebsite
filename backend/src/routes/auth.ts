@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { clearAuthCookie, createToken, hashPassword, optionalAuth, requireAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
+import { clearAuthCookie, createToken, hashPassword, optionalAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
 import { limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
 import { phoneSchema, validationMessage } from "../lib/phone.js";
 import { prisma } from "../lib/prisma.js";

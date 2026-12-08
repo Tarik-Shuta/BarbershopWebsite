@@ -109,7 +109,6 @@ export default function Home() {
             mb-5 text-xs font-bold uppercase
             tracking-[0.3em] text-cyan-400
             drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]
-            drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]
             sm:text-sm
     "
                         >
@@ -159,7 +158,7 @@ export default function Home() {
                             </Link>
 
                             <a
-                                href="#usluge"
+                                href="/#usluge"
                                 onClick={(event) => {
                                     event.preventDefault()
                                     scrollToHomeSection("usluge")
@@ -256,9 +255,9 @@ export default function Home() {
                                     <button
                                         type="button"
                                         onClick={() => setShowMap(true)}
-                                        className="flex h-full w-full items-center justify-center bg-[#071c33] text-sm font-semibold text-cyan-300 transition-colors hover:bg-[#0a2542] hover:text-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-cyan-300"
+                                        className="flex h-full w-full items-center justify-center bg-[#071c33] text-sm font-semibold text-cyan-300 transition-colors hover:bg-[#0a2542] hover:text-cyan-200 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cyan-300"
                                     >
-                                        Show map
+                                        Prikaži mapu
                                     </button>
                                 )}
                             </div>

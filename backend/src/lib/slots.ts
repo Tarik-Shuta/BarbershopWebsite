@@ -24,7 +24,8 @@ export function isValidBookingSlot(startsAt: Date, now = new Date()): boolean {
   const hour = Number(parts.find((part) => part.type === "hour")?.value);
   const minute = Number(parts.find((part) => part.type === "minute")?.value);
 
-  return hour >= 10 && (hour < 19 || (hour === 19 && minute === 30)) && minute % 30 === 0;
+  // 10:00 through the 19:30 closing slot, on the half hour.
+  return hour >= 10 && hour < 20 && minute % 30 === 0;
 }
 
 /** Calendar day in shop time, as a day count since the Unix epoch. */

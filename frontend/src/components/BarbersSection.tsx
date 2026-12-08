@@ -1,28 +1,26 @@
-import Harun from "../assets/Harun.webp"
-import Kenan from "../assets/kenan.jpg"
-import Ajdin from "../assets/ajdin.jpg"
+import { barberPhotos } from "./barberPhotos.ts"
 
 const barbers = [
     {
         name: "Harun",
         role: "Barber",
         description: "Vlasnik",
-        image: Harun,
-        imagePosition: "object-[center_35%]",
+        image: barberPhotos.Harun?.src,
+        imagePosition: barberPhotos.Harun?.position,
     },
     {
         name: "Kenan",
         role: "Barber",
         description: "",
-        image: Kenan,
-        imagePosition: "object-[center_35%]",
+        image: barberPhotos.Kenan?.src,
+        imagePosition: barberPhotos.Kenan?.position,
     },
     {
         name: "Ajdin",
         role: "Barber",
         description: "",
-        image: Ajdin,
-        imagePosition: "object-[center_35%]",
+        image: barberPhotos.Ajdin?.src,
+        imagePosition: barberPhotos.Ajdin?.position,
     },
 ];
 

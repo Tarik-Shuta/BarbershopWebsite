@@ -244,7 +244,7 @@ export default function BarberDashboard() {
   );
 
   return (
-    <section className="min-h-[calc(100svh-5rem)] bg-[#041426] px-5 py-12 text-white sm:px-8 sm:py-16">
+    <section className="min-h-[calc(100svh-5rem)] bg-[#041426] px-5 py-12 text-left text-white sm:px-8 sm:py-16">
       <div className="mx-auto max-w-4xl">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-7">
           <div>
@@ -256,10 +256,10 @@ export default function BarberDashboard() {
               {session.user.barberName} · budući zahtjevi i današnji termini
             </p>
           </div>
-          <div className="flex flex-col items-end gap-3">
-            <button type="button" onClick={() => setShowManualForm(value => !value)} className="rounded-full bg-cyan-400 px-2 py-1 font-semibold text-[#071c33]">Rezerviši za klijenta</button>
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:flex-col sm:items-end">
+            <button type="button" onClick={() => setShowManualForm(value => !value)} className="min-h-11 rounded-full bg-cyan-400 px-5 text-sm font-semibold text-[#071c33]">Rezerviši za klijenta</button>
             <button
-              className="text-sm text-cyan-300"
+              className="min-h-11 px-2 text-sm text-cyan-300"
               onClick={() => {
                 void logout().finally(() => navigate("/account"));
               }}
@@ -277,12 +277,12 @@ export default function BarberDashboard() {
 
         {showManualForm && <div className="mt-6">
           {showManualForm && <form onSubmit={createManualBooking} className="mt-4 grid gap-4 rounded-2xl border border-white/10 bg-white/3 p-5 sm:grid-cols-2">
-            <label className="text-sm text-white/70">Ime i prezime<input required maxLength={100} value={manualName} onChange={e => setManualName(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
-            <label className="text-sm text-white/70">Telefon<input required type="tel" inputMode="tel" autoComplete="off" placeholder="061 123 456" maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
-            <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white">{services.map(service => <option key={service.name}>{service.name}</option>)}</select></label>
-            <label className="text-sm text-white/70">Datum<input required type="date" min={today()} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white" /></label>
-            <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"><option value="">{manualAvailabilityError ? "Termini nisu dostupni" : "Odaberite vrijeme"}</option>{!manualAvailabilityError && slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
-            <button disabled={manualBusy} className="rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>
+            <label className="text-sm text-white/70">Ime i prezime<input required maxLength={100} value={manualName} onChange={e => setManualName(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white" /></label>
+            <label className="text-sm text-white/70">Telefon<input required type="tel" inputMode="tel" autoComplete="off" placeholder="061 123 456" maxLength={30} value={manualPhone} onChange={e => setManualPhone(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white" /></label>
+            <label className="text-sm text-white/70">Usluga<select value={manualService} onChange={e => setManualService(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white">{services.map(service => <option key={service.name}>{service.name}</option>)}</select></label>
+            <label className="text-sm text-white/70">Datum<input required type="date" min={today()} value={manualDate} onChange={e => { setManualDate(e.target.value); setManualTime(""); }} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white" /></label>
+            <label className="text-sm text-white/70 sm:col-span-2">Slobodan termin<select required value={manualTime} onChange={e => setManualTime(e.target.value)} className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white"><option value="">{manualAvailabilityError ? "Termini nisu dostupni" : "Odaberite vrijeme"}</option>{!manualAvailabilityError && slots.filter(slot => { const start = new Date(localDateTime(manualDate, slot)); return start > new Date() && !manualBooked.includes(start.toISOString()); }).map(slot => <option key={slot}>{slot}</option>)}</select></label>
+            <button disabled={manualBusy} className="min-h-11 rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>
           </form>}
         </div>}
 
@@ -294,13 +294,13 @@ export default function BarberDashboard() {
               </p>
               <h2 className="mt-2 text-2xl text-white">Dnevni raspored</h2>
             </div>
-            <label className="text-sm text-white/70">
+            <label className="w-full text-sm text-white/70 sm:w-auto">
               Izaberi dan
               <input
                 type="date"
                 value={scheduleDate}
                 onChange={(event) => setScheduleDate(event.target.value)}
-                className="mt-1 block rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-white"
+                className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white sm:w-auto"
               />
             </label>
           </div>
@@ -314,12 +314,12 @@ export default function BarberDashboard() {
             {schedule.map((booking) => (
               <article
                 key={booking.id}
-                className="flex flex-wrap items-center gap-x-5 gap-y-1 py-4"
+                className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-4 py-4"
               >
-                <p className="w-16 text-xl font-semibold text-cyan-300">
+                <p className="text-xl font-semibold text-cyan-300">
                   {clock(booking.startsAt)}
                 </p>
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="font-medium text-white">
                     {booking.name}{" "}
                     <span className="font-normal text-white/50">
@@ -348,7 +348,7 @@ export default function BarberDashboard() {
                 key={booking.id}
                 className="rounded-2xl border border-white/10 bg-white/3 p-5 sm:flex sm:items-center sm:justify-between sm:gap-5"
               >
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="text-sm text-white/60">
                     {calendarDate(booking.startsAt)}
                   </p>
@@ -361,8 +361,9 @@ export default function BarberDashboard() {
                       · {booking.service}
                     </span>
                   </h3>
-                  <p className="mt-1 text-sm text-white/60">
-                    {formatPhone(booking.phone)} · {booking.user?.email}
+                  <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-white/60">
+                    <span>{formatPhone(booking.phone)}</span>
+                    {booking.user?.email && <span className="break-all">{booking.user.email}</span>}
                   </p>
                   {booking.notes && (
                     <p className="mt-2 text-sm text-white/55">
@@ -374,16 +375,16 @@ export default function BarberDashboard() {
                   </p>
                 </div>
                 {booking.status === "PENDING" && (
-                  <div className="mt-4 flex gap-2 sm:mt-0">
+                  <div className="mt-4 flex shrink-0 gap-2 sm:mt-0">
                     <button
                       onClick={() => void decide(booking.id, "CONFIRMED")}
-                      className="rounded-full bg-cyan-400 px-4 py-2 text-sm font-semibold text-[#071c33]"
+                      className="min-h-11 flex-1 rounded-full bg-cyan-400 px-5 text-sm font-semibold text-[#071c33] sm:flex-none"
                     >
                       Prihvati
                     </button>
                     <button
                       onClick={() => void decide(booking.id, "DECLINED")}
-                      className="rounded-full border border-white/20 px-4 py-2 text-sm"
+                      className="min-h-11 flex-1 rounded-full border border-white/20 px-5 text-sm sm:flex-none"
                     >
                       Odbij
                     </button>
@@ -401,13 +402,13 @@ export default function BarberDashboard() {
 
         <section className="mt-10">
           <h2 className="mb-4 text-2xl font-semibold">Završeni termini</h2>
-          <div className="divide-y divide-white/10 rounded-2xl border bg-white/3 px-5">
+          <div className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/3 px-5">
             {history.map((booking) => (
               <article
                 key={booking.id}
-                className="flex flex-wrap items-center gap-x-5 gap-y-1 py-4"
+                className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 py-4"
               >
-                <div>
+                <div className="min-w-0 break-words">
                   <p className="text-sm text-white/55">
                     {calendarDate(booking.startsAt)} u {clock(booking.startsAt)}
                   </p>

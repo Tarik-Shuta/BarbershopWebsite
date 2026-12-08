@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, saveSession, useSession, type SessionUser } from "../lib/session.ts";
 import { INVALID_PHONE_MESSAGE, isValidPhone } from "../lib/phone.ts";
 
@@ -9,8 +9,13 @@ export default function Account() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Pages that need an account send visitors here with { from }; send them back after login.
+  const from = (location.state as { from?: string } | null)?.from;
+  const returnTo = from?.startsWith("/") && !from.startsWith("//") ? from : null;
+  const destination = (user: SessionUser) => (user.role === "BARBER" ? "/barber" : returnTo ?? "/profile");
 
-  if (session.user) return <Navigate to={session.user.role === "BARBER" ? "/barber" : "/profile"} replace />;
+  if (session.user) return <Navigate to={destination(session.user)} replace />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +53,7 @@ export default function Account() {
 
       saveSession(result.user);
 
-      navigate(result.user.role === "BARBER" ? "/barber" : "/profile");
+      navigate(destination(result.user), { replace: true });
     } catch {
       setError("Nije moguće povezati se sa serverom.");
     } finally {
@@ -63,7 +68,7 @@ export default function Account() {
 
   const input =
       "mt-1 w-full rounded-lg border border-white/10 bg-[#071c33]/80 " +
-      "px-3.5 py-2 text-sm text-white placeholder:text-white/25 " +
+      "px-3.5 py-2 text-base text-white placeholder:text-white/25 sm:text-sm " +
       "outline-none transition-all duration-200 " +
       "hover:border-white/20 focus:border-cyan-300/70 " +
       "focus:bg-[#09213b] focus:ring-2 focus:ring-cyan-300/10";
@@ -120,6 +125,11 @@ export default function Account() {
 
           {/* Form panel */}
           <div className="flex-1 px-5 py-5 md:px-8 md:py-7">
+            {returnTo === "/book" && (
+              <p role="status" className="mb-4 rounded-lg border border-cyan-300/20 bg-cyan-400/10 px-3.5 py-2.5 text-sm text-cyan-100">
+                Prijavite se ili napravite račun da zakažete termin.
+              </p>
+            )}
             <div
                 role="tablist"
                 className="flex rounded-lg border border-white/[0.07] bg-[#03101f]/60 p-1"

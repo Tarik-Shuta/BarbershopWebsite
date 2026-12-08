@@ -285,7 +285,7 @@ export default function Layout() {
                         type="button"
                         onClick={() => setMenuOpen((prev) => !prev)}
                         className="
-            flex size-11 items-center justify-center
+            col-start-3 flex size-11 items-center justify-center
             justify-self-end
             rounded-xl
             border border-white/10

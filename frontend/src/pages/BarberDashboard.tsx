@@ -12,7 +12,7 @@ type Booking = {
   phone: string;
   service: string;
   startsAt: string;
-  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED";
+  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
   notes: string | null;
   user: { email: string } | null;
 };
@@ -27,6 +27,8 @@ type Cancellation = {
 };
 
 const REFRESH_INTERVAL_MS = 60_000;
+/** Requests starting this soon get an "answer soon" hint; unanswered ones expire at their start. */
+const EXPIRING_SOON_MS = 3 * 60 * 60 * 1000;
 const relativeTime = new Intl.RelativeTimeFormat("bs-BA", { numeric: "auto" });
 
 /** "prije 5 minuta", "prije 2 sata", "jučer": how long ago a cancellation happened. */
@@ -69,6 +71,10 @@ export default function BarberDashboard() {
   const [history, setHistory] = useState<Booking[]>([]);
   const [cancellations, setCancellations] = useState<Cancellation[]>([]);
   const [markingSeen, setMarkingSeen] = useState(false);
+  const [cancelling, setCancelling] = useState<{ id: string; reason: string } | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  // Render-time clock for the "answer soon" hint, advanced by the periodic refresh.
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [scheduleDate, setScheduleDate] = useState(today);
   const [error, setError] = useState("");
   const [showManualForm, setShowManualForm] = useState(false);
@@ -191,6 +197,7 @@ export default function BarberDashboard() {
     let active = true;
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
+      setNowMs(Date.now());
       void Promise.all([fetchCancellations(), fetchQueue(), fetchSchedule()])
         .then(([cancelled, queue, daily]) => {
           if (!active) return;
@@ -208,6 +215,29 @@ export default function BarberDashboard() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [fetchCancellations, fetchQueue, fetchSchedule, session.ready, session.user?.role]);
+
+  async function cancelAppointment() {
+    if (!cancelling) return;
+    setCancelBusy(true);
+    setError("");
+    try {
+      const response = await api(`/bookings/${encodeURIComponent(cancelling.id)}/cancel`, {
+        method: "PATCH",
+        body: JSON.stringify({ reason: cancelling.reason.trim() || undefined }),
+      });
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(result.error ?? "Termin nije moguće otkazati");
+        return;
+      }
+      setCancelling(null);
+      setSchedule(await fetchSchedule());
+    } catch {
+      setError("Nije moguće povezati se sa serverom.");
+    } finally {
+      setCancelBusy(false);
+    }
+  }
 
   async function markCancellationsSeen() {
     const ids = cancellations.map((booking) => booking.id);
@@ -463,13 +493,60 @@ export default function BarberDashboard() {
                   {clock(booking.startsAt)}
                 </p>
                 <div className="min-w-0 break-words">
-                  <p className="font-medium text-white">
-                    {booking.name}{" "}
-                    <span className="font-normal text-white/50">
-                      · {booking.service}
-                    </span>
-                  </p>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <p className="font-medium text-white">
+                      {booking.name}{" "}
+                      <span className="font-normal text-white/50">
+                        · {booking.service}
+                      </span>
+                    </p>
+                    {new Date(booking.startsAt) > new Date() && cancelling?.id !== booking.id && (
+                      <button
+                        type="button"
+                        onClick={() => { setCancelling({ id: booking.id, reason: "" }); setError(""); }}
+                        className="min-h-10 text-sm text-white/55 underline-offset-4 hover:text-rose-200 hover:underline"
+                      >
+                        Otkaži
+                      </button>
+                    )}
+                  </div>
                   <p className="text-sm text-white/55">{formatPhone(booking.phone)}</p>
+                  {cancelling?.id === booking.id && (
+                    <form
+                      onSubmit={(event) => { event.preventDefault(); void cancelAppointment(); }}
+                      className="mt-3 rounded-xl border border-rose-300/30 bg-rose-300/5 p-4"
+                    >
+                      <label className="block text-sm text-white/70">
+                        Razlog za klijenta (nije obavezno)
+                        <input
+                          maxLength={300}
+                          value={cancelling.reason}
+                          onChange={(event) => setCancelling({ id: booking.id, reason: event.target.value })}
+                          placeholder="npr. bolest, hitan slučaj"
+                          className="mt-1 block w-full rounded-lg border border-white/15 bg-[#071c33] px-3 py-2 text-base text-white"
+                        />
+                      </label>
+                      <p className="mt-2 text-xs text-white/50">
+                        {booking.user ? "Klijent će vidjeti otkazivanje na svom profilu." : "Klijent nema račun: javite mu se na broj iznad."}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          disabled={cancelBusy}
+                          className="min-h-11 rounded-full border border-rose-300/40 bg-rose-300/10 px-5 text-sm font-semibold text-rose-200 disabled:opacity-50"
+                        >
+                          {cancelBusy ? "Otkazujem…" : "Otkaži termin"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cancelBusy}
+                          onClick={() => setCancelling(null)}
+                          className="min-h-11 rounded-full px-4 text-sm text-white/70 disabled:opacity-50"
+                        >
+                          Nazad
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               </article>
             ))}
@@ -515,6 +592,11 @@ export default function BarberDashboard() {
                   )}
                   <p className="mt-2 text-xs uppercase tracking-wider text-white/50">
                     {booking.status === "PENDING" ? "Čeka odluku" : "Prihvaćen"}
+                    {booking.status === "PENDING" && new Date(booking.startsAt).getTime() - nowMs < EXPIRING_SOON_MS && (
+                      <span className="ml-2 rounded-full bg-amber-300/15 px-2 py-0.5 normal-case tracking-normal text-amber-200">
+                        Odgovorite uskoro: ističe u {clock(booking.startsAt)}
+                      </span>
+                    )}
                   </p>
                 </div>
                 {booking.status === "PENDING" && (

@@ -19,6 +19,15 @@ export function hoursLabel(hours: number) {
   return `${hours} sati`;
 }
 
+/**
+ * Requests nobody answered before their start time become EXPIRED, so the customer
+ * gets a clear answer instead of a request that silently vanishes. Run lazily before
+ * reads that show requests; the (startsAt, status) index keeps it cheap.
+ */
+export async function expireStaleRequests(now = new Date()) {
+  await prisma.booking.updateMany({ where: { status: "PENDING", startsAt: { lt: now } }, data: { status: "EXPIRED" } });
+}
+
 /** Transaction-scoped Postgres advisory lock, released on commit or rollback. */
 async function takeLock(transaction: Prisma.TransactionClient, key: readonly string[]) {
   const lockKey = JSON.stringify(key);
@@ -196,11 +205,13 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
 });
 
 bookingsRouter.get("/mine", requireAuth, async (request, response) => {
+  await expireStaleRequests();
   const bookings = await prisma.booking.findMany({ where: { userId: request.user!.id }, orderBy: { startsAt: "asc" } });
   response.json({ bookings });
 });
 
 bookingsRouter.get("/queue", requireAuth, requireBarber, async (request, response) => {
+  await expireStaleRequests();
   const bookings = await prisma.booking.findMany({
     where: {
       barber: request.user!.barberName!,
@@ -241,6 +252,7 @@ bookingsRouter.get("/schedule", requireAuth, requireBarber, async (request, resp
       status: "CONFIRMED",
       startsAt: { gte: new Date(parsed.data.from), lt: new Date(parsed.data.to) },
     },
+    include: { user: { select: { email: true } } },
     orderBy: { startsAt: "asc" },
   });
   response.json({ bookings });
@@ -270,31 +282,51 @@ bookingsRouter.post("/cancellations/seen", requireAuth, requireBarber, async (re
   response.json({ updated: result.count });
 });
 
+export const cancelSchema = z.object({ reason: z.string().trim().max(300).optional() });
+
+function bookingIdParam(request: import("express").Request) {
+  return Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+}
+
+/**
+ * Customers cancel their own active bookings up to CANCELLATION_CUTOFF_HOURS before
+ * the start. Barbers cancel any of their active future bookings, with an optional
+ * reason the customer sees on their profile.
+ */
 bookingsRouter.patch("/:id/cancel", requireAuth, async (request, response) => {
   const account = request.user!;
-  if (account.role !== "CUSTOMER") { response.status(403).json({ error: "Samo klijenti mogu otkazati svoje termine" }); return; }
-  const bookingId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+  const parsed = cancelSchema.safeParse(request.body ?? {});
+  if (!parsed.success) { response.status(400).json({ error: "Razlog otkazivanja može imati najviše 300 znakova" }); return; }
+  const bookingId = bookingIdParam(request);
   if (!bookingId) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
 
   const now = new Date();
-  // One conditional update: ownership, active status and the cutoff are checked
-  // atomically, so a booking a barber declines meanwhile is not overwritten.
+  const byBarber = account.role === "BARBER";
+  if (byBarber && !account.barberName) { response.status(403).json({ error: "Pristup je dozvoljen samo barberima" }); return; }
+  const owner = byBarber ? { barber: account.barberName! } : { userId: account.id };
+  const earliestStart = byBarber ? now : new Date(now.getTime() + CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000);
+
+  // One conditional update: ownership, active status and timing are checked
+  // atomically, so a concurrent decision or cancellation is never overwritten.
   const result = await prisma.booking.updateMany({
-    where: {
-      id: bookingId,
-      userId: account.id,
-      status: { in: [...ACTIVE_STATUSES] },
-      startsAt: { gte: new Date(now.getTime() + CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000) },
+    where: { id: bookingId, ...owner, status: { in: [...ACTIVE_STATUSES] }, startsAt: { gte: earliestStart } },
+    data: {
+      status: "CANCELLED",
+      cancelledAt: now,
+      cancelledBy: account.role,
+      cancellationReason: byBarber ? parsed.data.reason || null : null,
+      // The barber's own cancellations never show up as notices on their dashboard.
+      cancellationSeenAt: byBarber ? now : null,
     },
-    data: { status: "CANCELLED", cancelledAt: now },
   });
 
   if (result.count === 0) {
-    const booking = await prisma.booking.findFirst({ where: { id: bookingId, userId: account.id }, select: { status: true, startsAt: true } });
+    const booking = await prisma.booking.findFirst({ where: { id: bookingId, ...owner }, select: { status: true, startsAt: true } });
     if (!booking) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
     if (booking.status === "CANCELLED") { response.status(409).json({ error: "Ovaj termin je već otkazan" }); return; }
     if (booking.status === "DECLINED") { response.status(409).json({ error: "Ovaj termin je odbijen i ne može se otkazati" }); return; }
-    if (!isCancellable(booking.startsAt, now)) {
+    if (booking.status === "EXPIRED" || booking.startsAt < now) { response.status(409).json({ error: "Ovaj termin je već prošao" }); return; }
+    if (!byBarber && !isCancellable(booking.startsAt, now)) {
       response.status(409).json({ error: `Termin se može otkazati najkasnije ${hoursLabel(CANCELLATION_CUTOFF_HOURS)} prije početka. Nazovite nas.` });
       return;
     }
@@ -309,16 +341,24 @@ bookingsRouter.patch("/:id/cancel", requireAuth, async (request, response) => {
 bookingsRouter.patch("/:id/decision", requireAuth, requireBarber, async (request, response) => {
   const parsed = decisionSchema.safeParse(request.body);
   if (!parsed.success) { response.status(400).json({ error: "Odaberite prihvatanje ili odbijanje" }); return; }
-  const bookingId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+  const bookingId = bookingIdParam(request);
   if (!bookingId) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
   const barber = request.user!.barberName!;
+  const now = new Date();
+  // A request whose time has passed can no longer be accepted or declined.
   const result = await prisma.booking.updateMany({
-    where: { id: bookingId, barber, status: "PENDING" },
+    where: { id: bookingId, barber, status: "PENDING", startsAt: { gte: now } },
     data: { status: parsed.data.status },
   });
   if (result.count === 0) {
-    const booking = await prisma.booking.findFirst({ where: { id: bookingId, barber }, select: { id: true } });
+    const booking = await prisma.booking.findFirst({ where: { id: bookingId, barber }, select: { status: true, startsAt: true } });
     if (!booking) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
+    if (booking.status === "CANCELLED") { response.status(409).json({ error: "Klijent je otkazao ovaj termin" }); return; }
+    if (booking.status === "EXPIRED" || (booking.status === "PENDING" && booking.startsAt < now)) {
+      await expireStaleRequests();
+      response.status(409).json({ error: "Vrijeme ovog termina je prošlo" });
+      return;
+    }
     response.status(409).json({ error: "O ovoj rezervaciji je već odlučeno" });
     return;
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { barberBookingSchema, cancellationsSeenSchema, createBookingSchema, hoursLabel } from "./bookings.js";
+import { barberBookingSchema, cancelSchema, cancellationsSeenSchema, createBookingSchema, hoursLabel } from "./bookings.js";
 
 const validBooking = {
   name: "Sam Barber",
@@ -40,4 +40,10 @@ test("acknowledging cancellations needs a bounded list of ids", () => {
 
 test("hour counts use Bosnian plural forms", () => {
   assert.deepEqual([1, 2, 4, 5, 11, 12, 21, 24].map(hoursLabel), ["1 sat", "2 sata", "4 sata", "5 sati", "11 sati", "12 sati", "21 sat", "24 sata"]);
+});
+
+test("a cancellation reason is optional and bounded", () => {
+  assert.equal(cancelSchema.safeParse({}).success, true);
+  assert.equal(cancelSchema.safeParse({ reason: "Bolestan sam" }).success, true);
+  assert.equal(cancelSchema.safeParse({ reason: "x".repeat(301) }).success, false);
 });

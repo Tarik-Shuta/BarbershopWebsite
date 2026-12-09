@@ -12,7 +12,9 @@ type Booking = {
   service: string;
   startsAt: string;
   notes?: string | null;
-  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED";
+  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "EXPIRED";
+  cancelledBy?: "CUSTOMER" | "BARBER" | null;
+  cancellationReason?: string | null;
 };
 
 const timeFormat = new Intl.DateTimeFormat("bs-BA", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: SHOP_TIME_ZONE });
@@ -26,7 +28,14 @@ const STATUS: Record<Booking["status"], { label: string; style: string }> = {
   CONFIRMED: { label: "Potvrđen", style: "border-cyan-300/30 bg-cyan-300/10 text-cyan-200" },
   DECLINED: { label: "Odbijen", style: "border-rose-300/30 bg-rose-300/10 text-rose-200" },
   CANCELLED: { label: "Otkazan", style: "border-white/15 bg-white/5 text-white/55" },
+  EXPIRED: { label: "Bez odgovora", style: "border-white/15 bg-white/5 text-white/55" },
 };
+const BARBER_CANCELLED = { label: "Otkazao barber", style: "border-rose-300/30 bg-rose-300/10 text-rose-200" };
+const statusOf = (booking: Booking) =>
+  booking.status === "CANCELLED" && booking.cancelledBy === "BARBER" ? BARBER_CANCELLED : STATUS[booking.status];
+
+/** How far back unanswered requests stay on the profile. */
+const EXPIRED_VISIBLE_DAYS = 14;
 
 // Until /booking-rules answers; the backend enforces the real cutoff either way.
 const DEFAULT_CANCELLATION_CUTOFF_HOURS = 2;
@@ -110,6 +119,9 @@ export default function Profile() {
   const upcoming = (bookings ?? []).filter((booking) => time(booking) > now).sort((a, b) => time(a) - time(b));
   const next = upcoming.find(isActive);
   const laterUpcoming = upcoming.filter((booking) => booking !== next);
+  const expired = (bookings ?? [])
+    .filter((booking) => booking.status === "EXPIRED" && time(booking) > now - EXPIRED_VISIBLE_DAYS * 86_400_000)
+    .sort((a, b) => time(b) - time(a));
   const history = (bookings ?? [])
     .filter((booking) => booking.status === "CONFIRMED" && time(booking) <= now)
     .sort((a, b) => time(b) - time(a));
@@ -199,6 +211,15 @@ export default function Profile() {
                 </Section>
               )}
 
+              {expired.length > 0 && (
+                <Section title="Zahtjevi bez odgovora" count={expired.length} style={delay(220)}>
+                  <p className="mb-3 text-sm text-white/55">
+                    Barber nije stigao odgovoriti prije termina. Ako vam termin i dalje treba, zakažite novi.
+                  </p>
+                  <BookingList bookings={expired} {...cancelProps} />
+                </Section>
+              )}
+
               <Section title="Prethodna šišanja" count={history.length} style={delay(260)}>
                 {history.length ? (
                   <BookingList bookings={history} past {...cancelProps} />
@@ -230,10 +251,11 @@ function Section({ title, count, style, children }: { title: string; count?: num
   );
 }
 
-function StatusBadge({ status }: { status: Booking["status"] }) {
+function StatusBadge({ booking }: { booking: Booking }) {
+  const { label, style } = statusOf(booking);
   return (
-    <span className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-semibold ${STATUS[status].style}`}>
-      {STATUS[status].label}
+    <span className={`inline-flex shrink-0 items-center rounded-full border px-3 py-1 text-xs font-semibold ${style}`}>
+      {label}
     </span>
   );
 }
@@ -331,7 +353,7 @@ function NextAppointment({ booking, ...cancelProps }: CancelProps & { booking: B
           <p className="font-numeral text-7xl font-bold leading-none text-white tabular-nums">{timeFormat.format(startsAt)}</p>
           <p className="mt-2 text-sm text-cyan-200/80 first-letter:uppercase">{longDateFormat.format(startsAt)}</p>
         </div>
-        <StatusBadge status={booking.status} />
+        <StatusBadge booking={booking} />
       </div>
 
       <div aria-hidden="true" className="relative mx-7 border-t border-dashed border-white/15">
@@ -385,8 +407,13 @@ function BookingList({ bookings, past = false, ...cancelProps }: CancelProps & {
                   {timeFormat.format(startsAt)}, {booking.barber}
                 </p>
               </div>
-              {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge status={booking.status} />}
+              {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge booking={booking} />}
             </div>
+            {booking.status === "CANCELLED" && booking.cancelledBy === "BARBER" && (
+              <p className="mt-2 border-t border-white/8 pt-2 pl-18 text-sm text-white/65">
+                {booking.barber} je otkazao ovaj termin{booking.cancellationReason ? `: „${booking.cancellationReason}”` : "."}
+              </p>
+            )}
             {!past && <CancelControl booking={booking} {...cancelProps} className="mt-2 border-t border-white/8 pt-1 pl-18" />}
           </li>
         );

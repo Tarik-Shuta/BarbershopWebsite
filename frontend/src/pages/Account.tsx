@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, saveSession, useSession, type SessionUser } from "../lib/session.ts";
 import { INVALID_PHONE_MESSAGE, isValidPhone } from "../lib/phone.ts";
+import PasswordInput from "../components/PasswordInput.tsx";
 
 export default function Account() {
   const session = useSession();
@@ -198,10 +199,9 @@ export default function Account() {
 
                     <label className={label}>
                       Lozinka
-                      <input
+                      <PasswordInput
                           className={input}
                           name="password"
-                          type="password"
                           autoComplete="new-password"
                           minLength={6}
                           placeholder="Najmanje 6 znakova"
@@ -225,10 +225,9 @@ export default function Account() {
 
                     <label className={label}>
                       Lozinka
-                      <input
+                      <PasswordInput
                           className={input}
                           name="password"
-                          type="password"
                           autoComplete="current-password"
                           minLength={6}
                           placeholder="••••••••"

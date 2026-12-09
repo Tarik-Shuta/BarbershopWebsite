@@ -12,6 +12,7 @@ enum BookingStatus {
   CONFIRMED
   DECLINED
   CANCELLED
+  EXPIRED
 }
 
 enum UserRole {
@@ -46,8 +47,11 @@ model Booking {
   startsAt           DateTime
   notes              String?
   status             BookingStatus @default(PENDING)
-  // Set when the customer cancels; cancellationSeenAt when the barber acknowledges it.
+  // Set on cancellation. cancelledBy is null for rows cancelled before it existed (all
+  // by customers). cancellationSeenAt marks a customer cancellation the barber acknowledged.
   cancelledAt        DateTime?
+  cancelledBy        UserRole?
+  cancellationReason String?
   cancellationSeenAt DateTime?
   userId             String?
   user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)

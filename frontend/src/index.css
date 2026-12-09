@@ -1,9 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=Medula+One&family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap');
 @import "tailwindcss";
 
 @theme {
   /* Numbers that carry meaning: times, dates, step markers. */
   --font-numeral: "Ubuntu", ui-sans-serif, system-ui, sans-serif;
+
+  /* Barber dashboard: brand navy surfaces, cyan for confirmed and actions,
+     brass for what needs attention (pending requests, the current time). */
+  --color-ink: #041426;
+  --color-panel: #0a2138;
+  --color-rule: #16324f;
+  --color-brass: #e8b04b;
+}
+
+/* Time the barber blocked off: diagonal hatching, like a struck-out page in an appointment book. */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.055) 0 6px, transparent 6px 12px);
 }
 
 :root {

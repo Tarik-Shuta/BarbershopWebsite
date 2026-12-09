@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type SubmitEvent as ReactSubmitEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { api, useSession } from "../lib/session.ts";
-import { addDays, dayChip, localDateTime, localMidnight, longDate, nextDate, today } from "../lib/dates.ts";
+import { addDays, dayChip, firstOpenDay, localDateTime, localMidnight, longDate, nextDate, today, weekdayOf } from "../lib/dates.ts";
 import { loadServices, type Service } from "../lib/services.ts";
 import { formatPhone } from "../lib/phone.ts";
 import { barberPhotos } from "../components/barberPhotos.ts";
@@ -14,9 +14,12 @@ const SLOT_TIMES = Array.from(
 );
 // Until /booking-rules answers; the backend enforces the real horizon either way.
 const FALLBACK_HORIZON_DAYS = 14;
+// Until /booking-rules answers: the shop is closed on Sundays (backend CLOSED_WEEKDAYS).
+const FALLBACK_CLOSED_WEEKDAYS: readonly number[] = [7];
 
-type Rules = { horizonDays: number; maxActiveBookings: number };
-type Availability = { key: string; booked: string[]; failed: boolean };
+type Rules = { horizonDays: number; maxActiveBookings: number; closedWeekdays: readonly number[] };
+type Blocked = { startsAt: string; endsAt: string };
+type Availability = { key: string; booked: string[]; blocked: Blocked[]; failed: boolean };
 type Requested = { barber: string; service: string; price: string; date: string; time: string };
 
 /** Staggers an entrance animation (.book-rise, .slot-in) by the given delay. */
@@ -36,7 +39,7 @@ export default function BookAppointment() {
 
   const [barber, setBarber] = useState("");
   const [service, setService] = useState("");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(() => firstOpenDay(today(), FALLBACK_CLOSED_WEEKDAYS));
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
@@ -75,7 +78,9 @@ export default function BookAppointment() {
       if (!response.ok) return;
       const result = await response.json() as Partial<Rules>;
       if (active && result.horizonDays && result.maxActiveBookings) {
-        setRules({ horizonDays: result.horizonDays, maxActiveBookings: result.maxActiveBookings });
+        const closedWeekdays = Array.isArray(result.closedWeekdays) ? result.closedWeekdays : FALLBACK_CLOSED_WEEKDAYS;
+        setRules({ horizonDays: result.horizonDays, maxActiveBookings: result.maxActiveBookings, closedWeekdays });
+        setDate((current) => firstOpenDay(current, closedWeekdays));
       }
     }).catch(() => undefined); // Only shapes the form; the backend enforces the rules.
     return () => { active = false; };
@@ -90,10 +95,10 @@ export default function BookAppointment() {
     void api(`/bookings/availability?${query}`)
       .then(async (response) => {
         if (!response.ok) throw new Error("Availability is unavailable");
-        const result = (await response.json()) as { booked?: string[] };
-        if (active) setAvailability({ key: availabilityKey, booked: result.booked ?? [], failed: false });
+        const result = (await response.json()) as { booked?: string[]; blocked?: Blocked[] };
+        if (active) setAvailability({ key: availabilityKey, booked: result.booked ?? [], blocked: result.blocked ?? [], failed: false });
       })
-      .catch(() => { if (active) setAvailability({ key: availabilityKey, booked: [], failed: true }); });
+      .catch(() => { if (active) setAvailability({ key: availabilityKey, booked: [], blocked: [], failed: true }); });
     return () => { active = false; };
   }, [availabilityKey, barber, date]);
 
@@ -103,16 +108,21 @@ export default function BookAppointment() {
   // Every slot stays in the grid (past and taken ones disabled), so the grid keeps its shape.
   const slots = SLOT_TIMES.map((slot) => {
     const startsAt = new Date(localDateTime(date, slot));
+    const off = !slotsLoading && Boolean(availability?.blocked.some((block) => startsAt >= new Date(block.startsAt) && startsAt < new Date(block.endsAt)));
     return {
       time: slot,
       past: !(startsAt > now),
-      taken: !slotsLoading && Boolean(availability?.booked.includes(startsAt.toISOString())),
+      off,
+      taken: off || (!slotsLoading && Boolean(availability?.booked.includes(startsAt.toISOString()))),
     };
   });
   const noFreeSlots = slots.every((slot) => slot.past || slot.taken);
   const dayOver = slots.every((slot) => slot.past);
+  const dayOff = !dayOver && slots.every((slot) => slot.past || slot.off);
 
   const horizon = rules?.horizonDays ?? FALLBACK_HORIZON_DAYS;
+  const closedWeekdays = rules?.closedWeekdays ?? FALLBACK_CLOSED_WEEKDAYS;
+  const isClosedDay = (day: string) => closedWeekdays.includes(weekdayOf(day));
   const startDay = today();
   const days = Array.from({ length: horizon + 1 }, (_, index) => addDays(startDay, index));
   const price = services?.find(({ name }) => name === service)?.price ?? "";
@@ -242,7 +252,7 @@ export default function BookAppointment() {
               </Step>
 
               <Step number={3} title="Dan i vrijeme" done={Boolean(time)} style={delay(240)}>
-                <DayStrip days={days} selected={date} onChoose={chooseDate} />
+                <DayStrip days={days} selected={date} onChoose={chooseDate} isClosed={isClosedDay} />
 
                 <div className="mt-6" aria-live="polite">
                   {!barber ? (
@@ -264,7 +274,7 @@ export default function BookAppointment() {
                     </div>
                   ) : noFreeSlots ? (
                     <EmptyNote>
-                      {dayOver ? "Za danas više nema termina." : `${barber} je ovaj dan popunjen.`} Izaberite drugi dan.
+                      {dayOver ? "Za danas više nema termina." : dayOff ? `${barber} ne radi ovaj dan.` : `${barber} je ovaj dan popunjen.`} Izaberite drugi dan.
                     </EmptyNote>
                   ) : (
                     <fieldset key={availabilityKey} className="grid min-w-0 grid-cols-4 gap-2.5 sm:grid-cols-5">
@@ -275,6 +285,7 @@ export default function BookAppointment() {
                           time={slot.time}
                           past={slot.past}
                           taken={slot.taken}
+                          off={slot.off}
                           checked={time === slot.time}
                           style={delay(index * 22)}
                           onChoose={() => { setTime(slot.time); setError(""); }}
@@ -439,15 +450,15 @@ function ServiceOption({ service, checked, onChoose }: { service: Service; check
   );
 }
 
-function SlotOption({ time, past, taken, checked, style, onChoose }: {
-  time: string; past: boolean; taken: boolean; checked: boolean; style: CSSProperties; onChoose: () => void;
+function SlotOption({ time, past, taken, off, checked, style, onChoose }: {
+  time: string; past: boolean; taken: boolean; off: boolean; checked: boolean; style: CSSProperties; onChoose: () => void;
 }) {
   const unavailable = past || taken;
   return (
     <label className={`slot-in relative ${unavailable ? "cursor-not-allowed" : "cursor-pointer"}`} style={style}>
       <input type="radio" name="time" value={time} checked={checked} disabled={unavailable} onChange={onChoose} className="peer sr-only" />
       <span
-        title={taken ? "Zauzeto" : past ? "Prošlo" : undefined}
+        title={off ? "Barber ne radi" : taken ? "Zauzeto" : past ? "Prošlo" : undefined}
         className={`flex h-12 items-center justify-center rounded-xl border text-sm font-semibold tabular-nums transition-all duration-200 ${peerFocusRing} ${
           checked
             ? "scale-[1.04] border-cyan-300 bg-cyan-400 text-[#041426] shadow-[0_10px_30px_-8px_rgba(34,211,238,0.6)]"
@@ -457,7 +468,7 @@ function SlotOption({ time, past, taken, checked, style, onChoose }: {
         }`}
       >
         {time}
-        {taken && <span className="sr-only">, zauzeto</span>}
+        {taken && <span className="sr-only">{off ? ", barber ne radi" : ", zauzeto"}</span>}
       </span>
     </label>
   );
@@ -467,7 +478,9 @@ function EmptyNote({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-white/15 px-5 py-8 text-center text-sm text-white/55">{children}</p>;
 }
 
-function DayStrip({ days, selected, onChoose }: { days: string[]; selected: string; onChoose: (day: string) => void }) {
+function DayStrip({ days, selected, onChoose, isClosed }: {
+  days: string[]; selected: string; onChoose: (day: string) => void; isClosed: (day: string) => boolean;
+}) {
   const stripRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
 
@@ -499,25 +512,37 @@ function DayStrip({ days, selected, onChoose }: { days: string[]; selected: stri
         {days.map((day, index) => {
           const chip = dayChip(day);
           const checked = selected === day;
+          const closed = isClosed(day);
           const label = index === 0 ? "Danas" : index === 1 ? "Sutra" : chip?.weekday;
           return (
             <label
               key={day}
               // Exactly five days fit on phones and a full week from sm up, so the strip never shows half a day.
-              className="relative w-[calc((100%-4*0.5rem)/5)] shrink-0 snap-start cursor-pointer sm:w-[calc((100%-6*0.5rem)/7)]"
-              title={longDate(day)}
+              className={`relative w-[calc((100%-4*0.5rem)/5)] shrink-0 snap-start sm:w-[calc((100%-6*0.5rem)/7)] ${closed ? "cursor-not-allowed" : "cursor-pointer"}`}
+              title={closed ? `${longDate(day)}: ne radimo` : longDate(day)}
             >
-              <input type="radio" name="day" value={day} checked={checked} onChange={() => onChoose(day)} aria-label={longDate(day)} className="peer sr-only" />
+              <input
+                type="radio"
+                name="day"
+                value={day}
+                checked={checked}
+                disabled={closed}
+                onChange={() => onChoose(day)}
+                aria-label={closed ? `${longDate(day)}, ne radimo` : longDate(day)}
+                className="peer sr-only"
+              />
               <span
                 className={`flex flex-col items-center rounded-2xl border py-3 transition-all duration-300 ${peerFocusRing} ${
                   checked
                     ? "border-cyan-300 bg-cyan-400 text-[#041426] shadow-[0_12px_30px_-10px_rgba(34,211,238,0.6)]"
-                    : "border-white/10 bg-[#071c33]/70 text-white hover:border-white/25"
+                    : closed
+                      ? "border-transparent bg-white/[0.02] text-white/25"
+                      : "border-white/10 bg-[#071c33]/70 text-white hover:border-white/25"
                 }`}
               >
-                <span className={`text-xs font-medium ${checked ? "" : "text-white/55"}`}>{label}</span>
+                <span className={`text-xs font-medium ${checked ? "" : closed ? "" : "text-white/55"}`}>{label}</span>
                 <span className="my-0.5 font-numeral text-2xl font-bold leading-tight tabular-nums">{chip?.day}</span>
-                <span className={`text-xs ${checked ? "" : "text-white/45"}`}>{chip?.month}</span>
+                <span className={`text-xs ${checked ? "" : closed ? "" : "text-white/45"}`}>{closed ? "zatvoreno" : chip?.month}</span>
               </span>
             </label>
           );

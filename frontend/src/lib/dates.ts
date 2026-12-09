@@ -112,3 +112,16 @@ export function daysBetween(from: string, to: string) {
   if (!DATE_PATTERN.test(from) || !DATE_PATTERN.test(to)) return Number.NaN;
   return Math.round((calendarNoon(to).getTime() - calendarNoon(from).getTime()) / 86_400_000);
 }
+
+/** Weekday of a shop date "YYYY-MM-DD": 1 = Monday … 7 = Sunday; NaN for malformed input. */
+export function weekdayOf(date: string) {
+  if (!DATE_PATTERN.test(date)) return Number.NaN;
+  return calendarNoon(date).getUTCDay() || 7;
+}
+
+/** The first date from `date` on (inclusive) that is not a closed weekday. */
+export function firstOpenDay(date: string, closedWeekdays: readonly number[]) {
+  let day = date;
+  for (let step = 0; step < 7 && closedWeekdays.includes(weekdayOf(day)); step++) day = addDays(day, 1);
+  return day;
+}

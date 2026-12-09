@@ -7,9 +7,11 @@ import express, {
 
 import { authRouter } from "./routes/auth.js";
 import { bookingsRouter } from "./routes/bookings.js";
+import { timeOffRouter } from "./routes/timeOff.js";
+import { workingHoursRouter } from "./routes/workingHours.js";
 import { prisma } from "./lib/prisma.js";
 import { getFrontendUrls } from "./lib/config.js";
-import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "./lib/shopConfig.js";
+import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS, CLOSED_WEEKDAYS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "./lib/shopConfig.js";
 
 class DisallowedOriginError extends Error {}
 
@@ -81,7 +83,7 @@ app.get("/api/services", (_request: Request, response: Response) => {
   response.json({ services: SERVICES });
 });
 app.get("/api/booking-rules", (_request: Request, response: Response) => {
-  response.json({ horizonDays: BOOKING_HORIZON_DAYS, maxActiveBookings: MAX_ACTIVE_BOOKINGS_PER_USER, cancellationCutoffHours: CANCELLATION_CUTOFF_HOURS });
+  response.json({ horizonDays: BOOKING_HORIZON_DAYS, maxActiveBookings: MAX_ACTIVE_BOOKINGS_PER_USER, cancellationCutoffHours: CANCELLATION_CUTOFF_HOURS, closedWeekdays: CLOSED_WEEKDAYS });
 });
 app.get("/api/barbers", async (_request: Request, response: Response) => {
   const users = await prisma.user.findMany({
@@ -92,6 +94,8 @@ app.get("/api/barbers", async (_request: Request, response: Response) => {
   response.json({ barbers: users.map(({ barberName }) => barberName).filter((name): name is string => name !== null) });
 });
 app.use("/api/bookings", bookingsRouter);
+app.use("/api/time-off", timeOffRouter);
+app.use("/api/working-hours", workingHoursRouter);
 
 // 404 handler
 app.use((_request: Request, response: Response) => {

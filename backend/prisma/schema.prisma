@@ -60,3 +60,28 @@ model Booking {
   @@index([startsAt, status])
   @@index([barber, startsAt])
 }
+
+// A period a barber does not work (day off, holiday, break). Customers cannot
+// book a slot that starts inside [startsAt, endsAt). reason is never shown to customers.
+model TimeOff {
+  id        String   @id @default(cuid())
+  barber    String
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([barber, endsAt])
+}
+
+// A barber's regular week. weekday: 1 = Monday … 7 = Sunday, in shop time.
+// Days without a row mean the full shop day (10:00–20:00); see lib/workingHours.ts.
+model WorkingHours {
+  barber   String
+  weekday  Int
+  closed   Boolean @default(false)
+  opensAt  String
+  closesAt String
+
+  @@id([barber, weekday])
+}

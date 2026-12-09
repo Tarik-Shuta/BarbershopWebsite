@@ -2,6 +2,8 @@ import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { scheduleLockKey, takeLock } from "../lib/locks.js";
+import { CLOSED_DAY_ERROR, isShopClosedDay, isWithinWorkingHours, loadWeek, mergeRanges, outsideHoursRanges } from "../lib/workingHours.js";
 import { requireAuth, requireBarber } from "../lib/auth.js";
 import { isCancellable, isValidBookingSlot, isWithinBookingHorizon } from "../lib/slots.js";
 import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "../lib/shopConfig.js";
@@ -10,6 +12,7 @@ import { phoneSchema, validationMessage } from "../lib/phone.js";
 const ACTIVE_STATUSES = ["PENDING", "CONFIRMED"] as const;
 const MAX_AVAILABILITY_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 const SLOT_TAKEN_ERROR = "Ovaj termin je upravo zauzet. Odaberite drugi.";
+const TIME_OFF_ERROR = "Barber ne radi u ovom terminu. Odaberite drugi.";
 
 /** Bosnian agreement for hours: 1 sat, 2 sata, 5 sati, 21 sat. */
 export function hoursLabel(hours: number) {
@@ -28,15 +31,14 @@ export async function expireStaleRequests(now = new Date()) {
   await prisma.booking.updateMany({ where: { status: "PENDING", startsAt: { lt: now } }, data: { status: "EXPIRED" } });
 }
 
-/** Transaction-scoped Postgres advisory lock, released on commit or rollback. */
-async function takeLock(transaction: Prisma.TransactionClient, key: readonly string[]) {
-  const lockKey = JSON.stringify(key);
-  await transaction.$queryRaw`
-    WITH lock AS MATERIALIZED (
-      SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
-    )
-    SELECT 1 FROM lock
-  `;
+/** True when the barber does not work at startsAt: outside their weekly hours, or on time off. */
+async function isBarberOff(transaction: Prisma.TransactionClient, barber: string, startsAt: Date) {
+  if (!isWithinWorkingHours(await loadWeek(transaction, barber), startsAt)) return true;
+  const block = await transaction.timeOff.findFirst({
+    where: { barber, startsAt: { lte: startsAt }, endsAt: { gt: startsAt } },
+    select: { id: true },
+  });
+  return block !== null;
 }
 
 /** The Booking_active_slot_key partial unique index rejected a second active booking for the slot. */
@@ -64,11 +66,25 @@ bookingsRouter.get("/availability", async (request, response) => {
   if (!(windowMs > 0 && windowMs <= MAX_AVAILABILITY_WINDOW_MS)) { response.status(400).json({ error: "Odaberite ispravan dan" }); return; }
   const barberExists = await prisma.user.findFirst({ where: { role: "BARBER", barberName: parsed.data.barber }, select: { id: true } });
   if (!barberExists) { response.status(400).json({ error: "Odaberite ispravnog barbera" }); return; }
-  const bookings = await prisma.booking.findMany({
-    where: { barber: parsed.data.barber, startsAt: { gte: dayStart, lt: dayEnd }, status: { in: [...ACTIVE_STATUSES] } },
-    select: { startsAt: true },
+  const [bookings, timeOff, week] = await Promise.all([
+    prisma.booking.findMany({
+      where: { barber: parsed.data.barber, startsAt: { gte: dayStart, lt: dayEnd }, status: { in: [...ACTIVE_STATUSES] } },
+      select: { startsAt: true },
+    }),
+    // Only the ranges: the barber's reason stays private.
+    prisma.timeOff.findMany({
+      where: { barber: parsed.data.barber, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } },
+      select: { startsAt: true, endsAt: true },
+      orderBy: { startsAt: "asc" },
+    }),
+    loadWeek(prisma, parsed.data.barber),
+  ]);
+  // Time off and hours outside the barber's regular week, merged into one list of ranges.
+  const blocked = mergeRanges([...timeOff, ...outsideHoursRanges(week, dayStart, dayEnd)]);
+  response.json({
+    booked: bookings.map(({ startsAt }) => startsAt.toISOString()),
+    blocked: blocked.map(({ startsAt, endsAt }) => ({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() })),
   });
-  response.json({ booked: bookings.map(({ startsAt }) => startsAt.toISOString()) });
 });
 
 bookingsRouter.post("/", requireAuth, async (request, response) => {
@@ -88,6 +104,10 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
     response.status(400).json({ error: "Odaberite budući termin od 30 minuta između 10:00 i 20:00" });
     return;
   }
+  if (isShopClosedDay(startsAt)) {
+    response.status(400).json({ error: CLOSED_DAY_ERROR });
+    return;
+  }
 
   if (!isWithinBookingHorizon(startsAt)) {
     response.status(400).json({ error: `Termin možete rezervisati najviše ${BOOKING_HORIZON_DAYS} dana unaprijed` });
@@ -103,13 +123,17 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   let result;
   try {
     result = await prisma.$transaction(async (transaction) => {
-      // Lock order is always user, then slot, so concurrent requests cannot deadlock.
+      // Lock order is always user, then schedule, then slot (see lib/locks.ts).
       // The user lock makes the active-booking count and the insert atomic per account.
       await takeLock(transaction, ["user", account.id]);
       const activeBookings = await transaction.booking.count({
         where: { userId: account.id, status: { in: [...ACTIVE_STATUSES] }, startsAt: { gt: new Date() } },
       });
       if (activeBookings >= MAX_ACTIVE_BOOKINGS_PER_USER) return { kind: "limit" } as const;
+
+      // The shared schedule lock keeps new time off from landing between this check and the insert.
+      await takeLock(transaction, scheduleLockKey(parsed.data.barber), "shared");
+      if (await isBarberOff(transaction, parsed.data.barber, startsAt)) return { kind: "off" } as const;
 
       // Serialize booking attempts for this barber and exact time. The transaction
       // lock stays held until the conflict check and insert have both completed.
@@ -151,6 +175,10 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
     response.status(409).json({ error: `Možete imati najviše ${MAX_ACTIVE_BOOKINGS_PER_USER} aktivne rezervacije. Otkažite neki od njih na svom profilu ili sačekajte da prođe.` });
     return;
   }
+  if (result.kind === "off") {
+    response.status(409).json({ error: TIME_OFF_ERROR });
+    return;
+  }
   if (result.kind === "taken") {
     response.status(409).json({ error: SLOT_TAKEN_ERROR });
     return;
@@ -181,27 +209,38 @@ bookingsRouter.post("/for-customer", requireAuth, requireBarber, async (request,
     response.status(400).json({ error: "Odaberite budući termin od 30 minuta između 10:00 i 20:00" });
     return;
   }
-  let booking;
+  if (isShopClosedDay(startsAt)) {
+    response.status(400).json({ error: CLOSED_DAY_ERROR });
+    return;
+  }
+  let result;
   try {
-    booking = await prisma.$transaction(async (transaction) => {
+    result = await prisma.$transaction(async (transaction) => {
+      await takeLock(transaction, scheduleLockKey(barber), "shared");
+      if (await isBarberOff(transaction, barber, startsAt)) return { kind: "off" } as const;
       await takeLock(transaction, [barber, startsAt.toISOString()]);
       const conflict = await transaction.booking.findFirst({
         where: { barber, startsAt, status: { in: [...ACTIVE_STATUSES] } }, select: { id: true },
       });
-      if (conflict) return null;
-      return transaction.booking.create({
+      if (conflict) return { kind: "taken" } as const;
+      const booking = await transaction.booking.create({
         data: { name: parsed.data.name, phone: parsed.data.phone, barber, service: parsed.data.service, startsAt, notes: parsed.data.notes ?? null, status: "CONFIRMED" },
       });
+      return { kind: "created", booking } as const;
     });
   } catch (error) {
     if (!isSlotUniqueViolation(error)) throw error;
-    booking = null;
+    result = { kind: "taken" } as const;
   }
-  if (!booking) {
+  if (result.kind === "off") {
+    response.status(409).json({ error: "Ovaj termin je u vašem neradnom vremenu. Uklonite ga ili odaberite drugi termin." });
+    return;
+  }
+  if (result.kind === "taken") {
     response.status(409).json({ error: SLOT_TAKEN_ERROR });
     return;
   }
-  response.status(201).json({ booking });
+  response.status(201).json({ booking: result.booking });
 });
 
 bookingsRouter.get("/mine", requireAuth, async (request, response) => {

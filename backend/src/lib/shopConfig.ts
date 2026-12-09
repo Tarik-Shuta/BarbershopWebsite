@@ -15,3 +15,6 @@ export const MAX_ACTIVE_BOOKINGS_PER_USER = 3;
 
 /** Customers may cancel an active booking up to this many hours before it starts. */
 export const CANCELLATION_CUTOFF_HOURS = 2;
+
+/** Weekdays the whole shop is closed (1 = Monday … 7 = Sunday, shop time): no barber can be booked. */
+export const CLOSED_WEEKDAYS: readonly number[] = [7];

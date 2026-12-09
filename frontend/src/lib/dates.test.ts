@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, dateInput, daysBetween, dayChip, longDate, dateRange, localDateTime, localMidnight, nextDate } from "./dates.ts";
+import { addDays, dateInput, daysBetween, dayChip, firstOpenDay, longDate, dateRange, localDateTime, localMidnight, nextDate, weekdayOf } from "./dates.ts";
 
 // Run in a different browser time zone to prove results follow shop time, not local time.
 process.env.TZ = "America/New_York";
@@ -71,4 +71,17 @@ test("daysBetween counts calendar days, including across month ends", () => {
   assert.equal(daysBetween("2026-12-08", "2026-12-09"), 1);
   assert.equal(daysBetween("2026-12-30", "2027-01-02"), 3);
   assert.ok(Number.isNaN(daysBetween("", "2026-12-08")));
+});
+
+test("weekdayOf numbers shop dates from Monday", () => {
+  assert.equal(weekdayOf("2026-12-07"), 1);
+  assert.equal(weekdayOf("2026-12-12"), 6);
+  assert.equal(weekdayOf("2026-12-13"), 7);
+  assert.ok(Number.isNaN(weekdayOf("")));
+});
+
+test("firstOpenDay skips closed weekdays", () => {
+  assert.equal(firstOpenDay("2026-12-13", [7]), "2026-12-14");
+  assert.equal(firstOpenDay("2026-12-12", [7]), "2026-12-12");
+  assert.equal(firstOpenDay("2026-12-12", [6, 7]), "2026-12-14");
 });

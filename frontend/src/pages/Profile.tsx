@@ -12,7 +12,7 @@ type Booking = {
   service: string;
   startsAt: string;
   notes?: string | null;
-  status: "PENDING" | "CONFIRMED" | "DECLINED";
+  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED";
 };
 
 const timeFormat = new Intl.DateTimeFormat("bs-BA", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: SHOP_TIME_ZONE });
@@ -25,7 +25,19 @@ const STATUS: Record<Booking["status"], { label: string; style: string }> = {
   PENDING: { label: "Na čekanju", style: "border-amber-300/30 bg-amber-300/10 text-amber-200" },
   CONFIRMED: { label: "Potvrđen", style: "border-cyan-300/30 bg-cyan-300/10 text-cyan-200" },
   DECLINED: { label: "Odbijen", style: "border-rose-300/30 bg-rose-300/10 text-rose-200" },
+  CANCELLED: { label: "Otkazan", style: "border-white/15 bg-white/5 text-white/55" },
 };
+
+// Until /booking-rules answers; the backend enforces the real cutoff either way.
+const DEFAULT_CANCELLATION_CUTOFF_HOURS = 2;
+const CANCEL_ERROR = "Termin trenutno nije moguće otkazati.";
+
+const isActive = (booking: Booking) => booking.status === "PENDING" || booking.status === "CONFIRMED";
+
+function hoursLabel(hours: number) {
+  const unit = hours % 10 === 1 && hours % 100 !== 11 ? "sat" : hours % 10 >= 2 && hours % 10 <= 4 && (hours % 100 < 12 || hours % 100 > 14) ? "sata" : "sati";
+  return `${hours} ${unit}`;
+}
 
 /** "Danas", "Sutra", "Za 3 dana", "Za 21 dan": how far away an appointment is, in shop days. */
 function untilLabel(startsAt: Date) {
@@ -48,6 +60,17 @@ export default function Profile() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [now] = useState(() => Date.now());
+  const [cutoffHours, setCutoffHours] = useState(DEFAULT_CANCELLATION_CUTOFF_HOURS);
+
+  useEffect(() => {
+    let active = true;
+    void api("/booking-rules").then(async (response) => {
+      if (!response.ok) return;
+      const result = await response.json() as { cancellationCutoffHours?: number };
+      if (active && typeof result.cancellationCutoffHours === "number") setCutoffHours(result.cancellationCutoffHours);
+    }).catch(() => undefined); // Only shapes the buttons; the backend enforces the cutoff.
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!session.ready || session.error) return;
@@ -85,13 +108,19 @@ export default function Profile() {
 
   const time = (booking: Booking) => new Date(booking.startsAt).getTime();
   const upcoming = (bookings ?? []).filter((booking) => time(booking) > now).sort((a, b) => time(a) - time(b));
-  const next = upcoming.find((booking) => booking.status !== "DECLINED");
+  const next = upcoming.find(isActive);
   const laterUpcoming = upcoming.filter((booking) => booking !== next);
   const history = (bookings ?? [])
     .filter((booking) => booking.status === "CONFIRMED" && time(booking) <= now)
     .sort((a, b) => time(b) - time(a));
 
   const initials = session.user.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
+
+  const cancelProps = {
+    cutoffHours,
+    now,
+    onCancelled: (updated: Booking) => setBookings((current) => current?.map((booking) => booking.id === updated.id ? updated : booking) ?? null),
+  };
 
   function retry() {
     setError("");
@@ -153,7 +182,7 @@ export default function Profile() {
             <>
               <Section title="Sljedeći termin" style={delay(100)}>
                 {next ? (
-                  <NextAppointment booking={next} />
+                  <NextAppointment key={next.id} booking={next} {...cancelProps} />
                 ) : (
                   <div className="rounded-3xl border border-dashed border-white/15 px-6 py-10 text-center">
                     <p className="text-white/70">Nemate zakazanih termina.</p>
@@ -166,13 +195,13 @@ export default function Profile() {
 
               {laterUpcoming.length > 0 && (
                 <Section title="Ostali termini" count={laterUpcoming.length} style={delay(180)}>
-                  <BookingList bookings={laterUpcoming} />
+                  <BookingList bookings={laterUpcoming} {...cancelProps} />
                 </Section>
               )}
 
               <Section title="Prethodna šišanja" count={history.length} style={delay(260)}>
                 {history.length ? (
-                  <BookingList bookings={history} past />
+                  <BookingList bookings={history} past {...cancelProps} />
                 ) : (
                   <p className="rounded-2xl border border-dashed border-white/15 px-6 py-8 text-center text-sm text-white/55">
                     Ovdje će se pojaviti vaša šišanja nakon prvog termina.
@@ -209,8 +238,78 @@ function StatusBadge({ status }: { status: Booking["status"] }) {
   );
 }
 
+type CancelProps = { cutoffHours: number; now: number; onCancelled: (booking: Booking) => void };
+
+/** "Otkaži termin" with an inline confirmation step, for one active upcoming booking. */
+function CancelControl({ booking, cutoffHours, now, onCancelled, className = "" }: CancelProps & { booking: Booking; className?: string }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!isActive(booking)) return null;
+  const deadline = new Date(booking.startsAt).getTime() - cutoffHours * 60 * 60 * 1000;
+  if (now > deadline) {
+    return (
+      <p className={`text-sm text-white/45 ${className}`}>
+        Otkazivanje je moguće najkasnije {hoursLabel(cutoffHours)} prije termina. Za izmjene nas nazovite.
+      </p>
+    );
+  }
+
+  async function cancel() {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await api(`/bookings/${encodeURIComponent(booking.id)}/cancel`, { method: "PATCH" });
+      const result = await response.json() as { error?: string; booking?: Booking };
+      if (!response.ok || !result.booking) throw new Error(result.error ?? CANCEL_ERROR);
+      setConfirming(false);
+      onCancelled(result.booking);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : CANCEL_ERROR);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={className}>
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <span className="text-white/75">Otkazati ovaj termin?</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void cancel()}
+            className={`min-h-10 rounded-full border border-rose-300/40 bg-rose-300/10 px-4 font-semibold text-rose-200 transition-colors hover:bg-rose-300/20 disabled:opacity-60 ${focusRing}`}
+          >
+            {busy ? "Otkazujem…" : "Da, otkaži"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => { setConfirming(false); setError(""); }}
+            className={`min-h-10 rounded-full px-3 font-semibold text-white/70 hover:text-white disabled:opacity-60 ${focusRing}`}
+          >
+            Ne
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className={`min-h-10 rounded font-semibold text-sm text-white/60 underline-offset-4 hover:text-rose-200 hover:underline ${focusRing}`}
+        >
+          Otkaži termin
+        </button>
+      )}
+      {error && <p role="alert" className="mt-2 text-sm text-rose-200">{error}</p>}
+    </div>
+  );
+}
+
 /** The next appointment, in the same card style as the booking page. */
-function NextAppointment({ booking }: { booking: Booking }) {
+function NextAppointment({ booking, ...cancelProps }: CancelProps & { booking: Booking }) {
   const startsAt = new Date(booking.startsAt);
   const photo = barberPhotos[booking.barber];
   const confirmed = booking.status === "CONFIRMED";
@@ -258,11 +357,12 @@ function NextAppointment({ booking }: { booking: Booking }) {
           Termin još nije potvrđen. Status se ovdje mijenja čim {booking.barber} odgovori.
         </p>
       )}
+      <CancelControl key={booking.id} booking={booking} {...cancelProps} className="border-t border-white/8 px-7 py-3" />
     </article>
   );
 }
 
-function BookingList({ bookings, past = false }: { bookings: Booking[]; past?: boolean }) {
+function BookingList({ bookings, past = false, ...cancelProps }: CancelProps & { bookings: Booking[]; past?: boolean }) {
   return (
     <ul className="space-y-2.5">
       {bookings.map((booking) => {
@@ -270,21 +370,24 @@ function BookingList({ bookings, past = false }: { bookings: Booking[]; past?: b
         return (
           <li
             key={booking.id}
-            className={`flex items-center gap-4 rounded-2xl border border-white/10 bg-[#071c33]/70 p-3 pr-4 ${past ? "opacity-80" : ""}`}
+            className={`rounded-2xl border border-white/10 bg-[#071c33]/70 p-3 pr-4 ${past || booking.status === "CANCELLED" ? "opacity-80" : ""}`}
           >
-            <span aria-hidden="true" className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-white/4 py-1.5 leading-none">
-              <span className="text-[11px] text-white/50">{weekdayFormat.format(startsAt)}</span>
-              <span className="my-0.5 font-numeral text-xl font-bold leading-tight text-white tabular-nums">{dayFormat.format(startsAt).replace(".", "")}</span>
-              <span className="text-[11px] text-white/50">{monthFormat.format(startsAt).replace(".", "")}</span>
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium text-white">{booking.service}</p>
-              <p className="mt-0.5 text-sm text-white/55">
-                <span className="sr-only">{longDateFormat.format(startsAt)}, </span>
-                {timeFormat.format(startsAt)}, {booking.barber}
-              </p>
+            <div className="flex items-center gap-4">
+              <span aria-hidden="true" className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-white/4 py-1.5 leading-none">
+                <span className="text-[11px] text-white/50">{weekdayFormat.format(startsAt)}</span>
+                <span className="my-0.5 font-numeral text-xl font-bold leading-tight text-white tabular-nums">{dayFormat.format(startsAt).replace(".", "")}</span>
+                <span className="text-[11px] text-white/50">{monthFormat.format(startsAt).replace(".", "")}</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-white">{booking.service}</p>
+                <p className="mt-0.5 text-sm text-white/55">
+                  <span className="sr-only">{longDateFormat.format(startsAt)}, </span>
+                  {timeFormat.format(startsAt)}, {booking.barber}
+                </p>
+              </div>
+              {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge status={booking.status} />}
             </div>
-            {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge status={booking.status} />}
+            {!past && <CancelControl booking={booking} {...cancelProps} className="mt-2 border-t border-white/8 pt-1 pl-18" />}
           </li>
         );
       })}

@@ -9,7 +9,7 @@ import { authRouter } from "./routes/auth.js";
 import { bookingsRouter } from "./routes/bookings.js";
 import { prisma } from "./lib/prisma.js";
 import { getFrontendUrls } from "./lib/config.js";
-import { BOOKING_HORIZON_DAYS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "./lib/shopConfig.js";
+import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "./lib/shopConfig.js";
 
 class DisallowedOriginError extends Error {}
 
@@ -81,7 +81,7 @@ app.get("/api/services", (_request: Request, response: Response) => {
   response.json({ services: SERVICES });
 });
 app.get("/api/booking-rules", (_request: Request, response: Response) => {
-  response.json({ horizonDays: BOOKING_HORIZON_DAYS, maxActiveBookings: MAX_ACTIVE_BOOKINGS_PER_USER });
+  response.json({ horizonDays: BOOKING_HORIZON_DAYS, maxActiveBookings: MAX_ACTIVE_BOOKINGS_PER_USER, cancellationCutoffHours: CANCELLATION_CUTOFF_HOURS });
 });
 app.get("/api/barbers", async (_request: Request, response: Response) => {
   const users = await prisma.user.findMany({

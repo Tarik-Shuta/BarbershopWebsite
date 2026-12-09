@@ -12,10 +12,41 @@ type Booking = {
   phone: string;
   service: string;
   startsAt: string;
-  status: "PENDING" | "CONFIRMED" | "DECLINED";
+  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED";
   notes: string | null;
   user: { email: string } | null;
 };
+
+type Cancellation = {
+  id: string;
+  name: string;
+  phone: string;
+  service: string;
+  startsAt: string;
+  cancelledAt: string | null;
+};
+
+const REFRESH_INTERVAL_MS = 60_000;
+const relativeTime = new Intl.RelativeTimeFormat("bs-BA", { numeric: "auto" });
+
+/** "prije 5 minuta", "prije 2 sata", "jučer": how long ago a cancellation happened. */
+function ago(value: string) {
+  const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
+  if (seconds > -60) return "upravo";
+  const minutes = Math.round(seconds / 60);
+  if (minutes > -60) return relativeTime.format(minutes, "minute");
+  const hours = Math.round(minutes / 60);
+  if (hours > -24) return relativeTime.format(hours, "hour");
+  return relativeTime.format(Math.round(hours / 24), "day");
+}
+
+/** Bosnian agreement for a count: 1 novi, 2 nova, 5 novih, 21 novi. */
+function newLabel(count: number) {
+  const last = count % 10, lastTwo = count % 100;
+  if (last === 1 && lastTwo !== 11) return "novi";
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return "nova";
+  return "novih";
+}
 
 const clock = (value: string) =>
   new Intl.DateTimeFormat("bs-BA", {
@@ -36,6 +67,8 @@ export default function BarberDashboard() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [schedule, setSchedule] = useState<Booking[]>([]);
   const [history, setHistory] = useState<Booking[]>([]);
+  const [cancellations, setCancellations] = useState<Cancellation[]>([]);
+  const [markingSeen, setMarkingSeen] = useState(false);
   const [scheduleDate, setScheduleDate] = useState(today);
   const [error, setError] = useState("");
   const [showManualForm, setShowManualForm] = useState(false);
@@ -132,6 +165,68 @@ export default function BarberDashboard() {
       throw new Error(result.error ?? "Nije moguće učitati prošle termine");
     return result.bookings ?? [];
   }, []);
+
+  const fetchCancellations = useCallback(async () => {
+    const response = await api("/bookings/cancellations");
+    const result = (await response.json()) as { error?: string; bookings?: Cancellation[] };
+    if (!response.ok) throw new Error(result.error ?? "Nije moguće učitati otkazane termine");
+    return result.bookings ?? [];
+  }, []);
+
+  useEffect(() => {
+    if (!session.ready || session.user?.role !== "BARBER") return;
+    let active = true;
+    void fetchCancellations()
+      .then((items) => { if (active) setCancellations(items); })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Nije moguće učitati otkazane termine");
+      });
+    return () => { active = false; };
+  }, [fetchCancellations, session.ready, session.user?.role]);
+
+  // Keep the open dashboard current: new requests, cancellations and the freed-up schedule.
+  // Failures are silent here; the initial loads above already report errors.
+  useEffect(() => {
+    if (!session.ready || session.user?.role !== "BARBER") return;
+    let active = true;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void Promise.all([fetchCancellations(), fetchQueue(), fetchSchedule()])
+        .then(([cancelled, queue, daily]) => {
+          if (!active) return;
+          setCancellations(cancelled);
+          setBookings(queue);
+          setSchedule(daily);
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(refresh, REFRESH_INTERVAL_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [fetchCancellations, fetchQueue, fetchSchedule, session.ready, session.user?.role]);
+
+  async function markCancellationsSeen() {
+    const ids = cancellations.map((booking) => booking.id);
+    setMarkingSeen(true);
+    setError("");
+    try {
+      const response = await api("/bookings/cancellations/seen", { method: "POST", body: JSON.stringify({ ids }) });
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        setError(result.error ?? "Nije moguće ažurirati otkazane termine");
+        return;
+      }
+      setCancellations((current) => current.filter((booking) => !ids.includes(booking.id)));
+    } catch {
+      setError("Nije moguće povezati se sa serverom.");
+    } finally {
+      setMarkingSeen(false);
+    }
+  }
 
   useEffect(() => {
     if (!session.ready) return;
@@ -285,6 +380,54 @@ export default function BarberDashboard() {
             <button disabled={manualBusy} className="min-h-11 rounded-full bg-cyan-400 px-5 py-3 font-semibold text-[#071c33] disabled:opacity-50">{manualBusy ? "Rezervišem…" : "Potvrdi rezervaciju"}</button>
           </form>}
         </div>}
+
+        {cancellations.length > 0 && (
+          <section
+            aria-labelledby="cancellations-heading"
+            className="mt-8 rounded-2xl border border-rose-300/35 bg-rose-300/5 p-5 sm:p-6"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose-200">
+                  Slobodni termini
+                </p>
+                <h2 id="cancellations-heading" className="mt-2 flex items-center gap-3 text-2xl text-white">
+                  Otkazani termini
+                  <span className="rounded-full bg-rose-300 px-2.5 py-0.5 text-xs font-bold text-[#041426] tabular-nums">
+                    {cancellations.length} {newLabel(cancellations.length)}
+                  </span>
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={markingSeen}
+                onClick={() => void markCancellationsSeen()}
+                className="min-h-11 rounded-full border border-white/20 px-5 text-sm font-semibold disabled:opacity-50"
+              >
+                {markingSeen ? "Spremam…" : "Označi kao viđeno"}
+              </button>
+            </div>
+            <div className="mt-4 divide-y divide-white/10">
+              {cancellations.map((booking) => (
+                <article key={booking.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 py-4">
+                  <div className="min-w-0 break-words">
+                    <p className="text-sm text-white/55">
+                      {calendarDate(booking.startsAt)} u <strong className="text-white">{clock(booking.startsAt)}</strong>
+                    </p>
+                    <p className="font-medium text-white">
+                      {booking.name}{" "}
+                      <span className="font-normal text-white/50">· {booking.service}</span>
+                    </p>
+                    <p className="text-sm text-white/55">{formatPhone(booking.phone)}</p>
+                  </div>
+                  <p className="text-sm text-white/55">
+                    {booking.cancelledAt ? `Otkazano ${ago(booking.cancelledAt)}` : "Otkazano"}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="mt-8 rounded-2xl border border-white/10 bg-white/3 p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-5">

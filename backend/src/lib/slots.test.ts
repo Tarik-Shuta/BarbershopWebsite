@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isValidBookingSlot, isWithinBookingHorizon } from "./slots.js";
+import { isCancellable, isValidBookingSlot, isWithinBookingHorizon } from "./slots.js";
+import { CANCELLATION_CUTOFF_HOURS } from "./shopConfig.js";
 
 test("accepts a future slot on a 30-minute boundary", () => {
   assert.equal(isValidBookingSlot(new Date("2026-01-15T09:00:00Z"), new Date("2026-01-15T08:00:00Z")), true);
@@ -60,4 +61,13 @@ test("accepts bookings up to the last day of the horizon in shop time", () => {
 test("counts horizon days by Sarajevo calendar date, not UTC", () => {
   const now = new Date("2026-01-15T23:30:00Z"); // already 16 Jan in Sarajevo
   assert.equal(isWithinBookingHorizon(new Date("2026-02-15T09:00:00Z"), now), true); // 15 Feb, day 30
+});
+
+test("allows cancelling until the cutoff before the appointment", () => {
+  const startsAt = new Date("2026-01-15T12:00:00Z");
+  const deadline = new Date(startsAt.getTime() - CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000);
+  assert.equal(isCancellable(startsAt, new Date(deadline.getTime() - 1)), true);
+  assert.equal(isCancellable(startsAt, deadline), true);
+  assert.equal(isCancellable(startsAt, new Date(deadline.getTime() + 1)), false);
+  assert.equal(isCancellable(startsAt, new Date("2026-01-15T13:00:00Z")), false);
 });

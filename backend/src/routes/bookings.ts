@@ -3,13 +3,21 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth, requireBarber } from "../lib/auth.js";
-import { isValidBookingSlot, isWithinBookingHorizon } from "../lib/slots.js";
-import { BOOKING_HORIZON_DAYS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "../lib/shopConfig.js";
+import { isCancellable, isValidBookingSlot, isWithinBookingHorizon } from "../lib/slots.js";
+import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS, MAX_ACTIVE_BOOKINGS_PER_USER, SERVICES } from "../lib/shopConfig.js";
 import { phoneSchema, validationMessage } from "../lib/phone.js";
 
 const ACTIVE_STATUSES = ["PENDING", "CONFIRMED"] as const;
 const MAX_AVAILABILITY_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 const SLOT_TAKEN_ERROR = "Ovaj termin je upravo zauzet. Odaberite drugi.";
+
+/** Bosnian agreement for hours: 1 sat, 2 sata, 5 sati, 21 sat. */
+export function hoursLabel(hours: number) {
+  const last = hours % 10, lastTwo = hours % 100;
+  if (last === 1 && lastTwo !== 11) return `${hours} sat`;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `${hours} sata`;
+  return `${hours} sati`;
+}
 
 /** Transaction-scoped Postgres advisory lock, released on commit or rollback. */
 async function takeLock(transaction: Prisma.TransactionClient, key: readonly string[]) {
@@ -131,7 +139,7 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   }
 
   if (result.kind === "limit") {
-    response.status(409).json({ error: `Možete imati najviše ${MAX_ACTIVE_BOOKINGS_PER_USER} aktivne rezervacije. Sačekajte da prođe neki od zakazanih termina.` });
+    response.status(409).json({ error: `Možete imati najviše ${MAX_ACTIVE_BOOKINGS_PER_USER} aktivne rezervacije. Otkažite neki od njih na svom profilu ili sačekajte da prođe.` });
     return;
   }
   if (result.kind === "taken") {
@@ -236,6 +244,66 @@ bookingsRouter.get("/schedule", requireAuth, requireBarber, async (request, resp
     orderBy: { startsAt: "asc" },
   });
   response.json({ bookings });
+});
+
+/** Upcoming slots customers cancelled that the barber has not acknowledged yet, newest cancellation first. */
+bookingsRouter.get("/cancellations", requireAuth, requireBarber, async (request, response) => {
+  const bookings = await prisma.booking.findMany({
+    where: { barber: request.user!.barberName!, status: "CANCELLED", cancellationSeenAt: null, startsAt: { gte: new Date() } },
+    select: { id: true, name: true, phone: true, service: true, startsAt: true, cancelledAt: true },
+    orderBy: [{ cancelledAt: "desc" }, { startsAt: "asc" }],
+    take: 50,
+  });
+  response.json({ bookings });
+});
+
+// Takes the ids the barber was shown, so a cancellation that arrives meanwhile stays unseen.
+export const cancellationsSeenSchema = z.object({ ids: z.array(z.string().min(1).max(100)).min(1).max(50) });
+
+bookingsRouter.post("/cancellations/seen", requireAuth, requireBarber, async (request, response) => {
+  const parsed = cancellationsSeenSchema.safeParse(request.body);
+  if (!parsed.success) { response.status(400).json({ error: "Odaberite otkazane termine" }); return; }
+  const result = await prisma.booking.updateMany({
+    where: { id: { in: parsed.data.ids }, barber: request.user!.barberName!, status: "CANCELLED", cancellationSeenAt: null },
+    data: { cancellationSeenAt: new Date() },
+  });
+  response.json({ updated: result.count });
+});
+
+bookingsRouter.patch("/:id/cancel", requireAuth, async (request, response) => {
+  const account = request.user!;
+  if (account.role !== "CUSTOMER") { response.status(403).json({ error: "Samo klijenti mogu otkazati svoje termine" }); return; }
+  const bookingId = Array.isArray(request.params.id) ? request.params.id[0] : request.params.id;
+  if (!bookingId) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
+
+  const now = new Date();
+  // One conditional update: ownership, active status and the cutoff are checked
+  // atomically, so a booking a barber declines meanwhile is not overwritten.
+  const result = await prisma.booking.updateMany({
+    where: {
+      id: bookingId,
+      userId: account.id,
+      status: { in: [...ACTIVE_STATUSES] },
+      startsAt: { gte: new Date(now.getTime() + CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000) },
+    },
+    data: { status: "CANCELLED", cancelledAt: now },
+  });
+
+  if (result.count === 0) {
+    const booking = await prisma.booking.findFirst({ where: { id: bookingId, userId: account.id }, select: { status: true, startsAt: true } });
+    if (!booking) { response.status(404).json({ error: "Rezervacija nije pronađena" }); return; }
+    if (booking.status === "CANCELLED") { response.status(409).json({ error: "Ovaj termin je već otkazan" }); return; }
+    if (booking.status === "DECLINED") { response.status(409).json({ error: "Ovaj termin je odbijen i ne može se otkazati" }); return; }
+    if (!isCancellable(booking.startsAt, now)) {
+      response.status(409).json({ error: `Termin se može otkazati najkasnije ${hoursLabel(CANCELLATION_CUTOFF_HOURS)} prije početka. Nazovite nas.` });
+      return;
+    }
+    response.status(409).json({ error: "Termin trenutno nije moguće otkazati" });
+    return;
+  }
+
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  response.json({ booking });
 });
 
 bookingsRouter.patch("/:id/decision", requireAuth, requireBarber, async (request, response) => {

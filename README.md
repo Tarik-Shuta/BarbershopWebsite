@@ -10,7 +10,8 @@ The app allows customers to create an account, view available appointment times,
 - Customer registration and login
 - Appointment booking with available time slots
 - Customer booking history and status tracking
-- Barber dashboard for managing appointments
+- Customer booking cancellation (up to 2 hours before the appointment)
+- Barber dashboard for managing appointments, with cancellation notices
 - Role-based access for customers and barbers
 - Interactive Mapbox location section
 - PostgreSQL database with Prisma ORM

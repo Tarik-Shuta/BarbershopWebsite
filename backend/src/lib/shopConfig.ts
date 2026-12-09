@@ -12,3 +12,6 @@ export const BOOKING_HORIZON_DAYS = 30;
 
 /** How many upcoming PENDING/CONFIRMED bookings one customer account may hold. */
 export const MAX_ACTIVE_BOOKINGS_PER_USER = 3;
+
+/** Customers may cancel an active booking up to this many hours before it starts. */
+export const CANCELLATION_CUTOFF_HOURS = 2;

@@ -11,6 +11,7 @@ enum BookingStatus {
   PENDING
   CONFIRMED
   DECLINED
+  CANCELLED
 }
 
 enum UserRole {
@@ -37,17 +38,20 @@ model User {
 // but if a generated migration ever contains `DROP INDEX "Booking_active_slot_key"`,
 // delete that line before applying it.
 model Booking {
-  id        String        @id @default(cuid())
-  name      String
-  phone     String
-  barber    String
-  service   String
-  startsAt  DateTime
-  notes     String?
-  status    BookingStatus @default(PENDING)
-  userId    String?
-  user      User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt DateTime      @default(now())
+  id                 String        @id @default(cuid())
+  name               String
+  phone              String
+  barber             String
+  service            String
+  startsAt           DateTime
+  notes              String?
+  status             BookingStatus @default(PENDING)
+  // Set when the customer cancels; cancellationSeenAt when the barber acknowledges it.
+  cancelledAt        DateTime?
+  cancellationSeenAt DateTime?
+  userId             String?
+  user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt          DateTime      @default(now())
 
   @@index([startsAt, status])
   @@index([barber, startsAt])

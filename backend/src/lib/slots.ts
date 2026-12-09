@@ -1,4 +1,4 @@
-import { BOOKING_HORIZON_DAYS } from "./shopConfig.js";
+import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS } from "./shopConfig.js";
 
 const SHOP_TIME_ZONE = "Europe/Sarajevo";
 
@@ -39,4 +39,14 @@ function shopDayNumber(date: Date): number {
 export function isWithinBookingHorizon(startsAt: Date, now = new Date()): boolean {
   if (Number.isNaN(startsAt.getTime())) return false;
   return shopDayNumber(startsAt) - shopDayNumber(now) <= BOOKING_HORIZON_DAYS;
+}
+
+/** The latest moment a customer may still cancel a booking that starts at startsAt. */
+export function cancellationDeadline(startsAt: Date): Date {
+  return new Date(startsAt.getTime() - CANCELLATION_CUTOFF_HOURS * 60 * 60 * 1000);
+}
+
+/** True while there is still at least CANCELLATION_CUTOFF_HOURS before the appointment. */
+export function isCancellable(startsAt: Date, now = new Date()): boolean {
+  return now <= cancellationDeadline(startsAt);
 }

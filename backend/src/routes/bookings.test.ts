@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { barberBookingSchema, createBookingSchema } from "./bookings.js";
+import { barberBookingSchema, cancellationsSeenSchema, createBookingSchema, hoursLabel } from "./bookings.js";
 
 const validBooking = {
   name: "Sam Barber",
@@ -29,4 +29,15 @@ test("barber booking for a customer requires a real phone number", () => {
   const { barber: _barber, ...forCustomer } = validBooking;
   assert.equal(barberBookingSchema.safeParse(forCustomer).success, true);
   assert.equal(barberBookingSchema.safeParse({ ...forCustomer, phone: "000000" }).success, false);
+});
+
+test("acknowledging cancellations needs a bounded list of ids", () => {
+  assert.equal(cancellationsSeenSchema.safeParse({ ids: ["abc"] }).success, true);
+  assert.equal(cancellationsSeenSchema.safeParse({ ids: [] }).success, false);
+  assert.equal(cancellationsSeenSchema.safeParse({}).success, false);
+  assert.equal(cancellationsSeenSchema.safeParse({ ids: Array.from({ length: 51 }, (_, i) => `id${i}`) }).success, false);
+});
+
+test("hour counts use Bosnian plural forms", () => {
+  assert.deepEqual([1, 2, 4, 5, 11, 12, 21, 24].map(hoursLabel), ["1 sat", "2 sata", "4 sata", "5 sati", "11 sati", "12 sati", "21 sat", "24 sata"]);
 });

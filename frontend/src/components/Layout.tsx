@@ -329,7 +329,6 @@ export default function Layout() {
                 {/* Mobile menu */}
                 <div
                     className={`
-                        overflow-hidden
                         border-t border-white/10
                         bg-[#071c33]/95
                         backdrop-blur-xl
@@ -337,8 +336,9 @@ export default function Layout() {
                         md:hidden
                         ${
                         menuOpen
-                            ? 'max-h-96 opacity-100'
-                            : 'max-h-0 border-transparent opacity-0'
+                            // Up to the viewport below the 5rem header; scrolls on short screens.
+                            ? 'max-h-[calc(100svh-5rem)] overflow-y-auto opacity-100'
+                            : 'max-h-0 overflow-hidden border-transparent opacity-0'
                     }
                     `}
                 >
@@ -383,7 +383,28 @@ export default function Layout() {
                         >
                             Zakaži termin
                         </Link>
-                        {session.user ? <><Link to={session.user.role === 'BARBER' ? '/barber' : '/profile'} onClick={() => setMenuOpen(false)} className="mt-4 py-3 text-sm text-white/70">{session.user.role === 'BARBER' ? 'Dashboard' : 'Profil'}</Link><button onClick={() => { void logout().finally(() => { setMenuOpen(false); navigate('/') }) }} className="py-3 text-left text-sm text-white/70">Odjava</button></> : <Link to="/account" onClick={() => setMenuOpen(false)} className="mt-4 py-3 text-sm text-white/70">Prijava / Registracija</Link>}
+                        {session.user ? (
+                            <div className="mt-4 flex items-center justify-between gap-4">
+                                <Link
+                                    to={session.user.role === 'BARBER' ? '/barber' : '/profile'}
+                                    onClick={() => setMenuOpen(false)}
+                                    className="flex min-h-11 items-center text-sm text-white/70 hover:text-white"
+                                >
+                                    {session.user.role === 'BARBER' ? 'Dashboard' : 'Profil'}
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => { void logout().finally(() => { setMenuOpen(false); navigate('/') }) }}
+                                    className="min-h-11 rounded-full border border-white/15 px-5 text-sm text-white/70 hover:border-white/30 hover:text-white"
+                                >
+                                    Odjava
+                                </button>
+                            </div>
+                        ) : (
+                            <Link to="/account" onClick={() => setMenuOpen(false)} className="mt-4 flex min-h-11 items-center text-sm text-white/70 hover:text-white">
+                                Prijava / Registracija
+                            </Link>
+                        )}
                     </div>
                 </div>
             </header>

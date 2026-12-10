@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { noteDemoActivity } from "./demoActivity.js";
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "./prisma.js";
 import { getFrontendUrls } from "./config.js";
@@ -134,6 +135,7 @@ export async function requireAuth(request: Request, response: Response, next: Ne
   }
 
   request.user = user;
+  noteDemoActivity(user);
   next();
 }
 

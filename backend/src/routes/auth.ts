@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { clearAuthCookie, createToken, hashPassword, optionalAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
-import { DEMO_CUSTOMER, demoBarberName, isDemoMode, refreshDemoDataIfStale } from "../lib/demo.js";
+import { DEMO_CUSTOMER, demoBarberName, isDemoMode, noteDemoActivity, refreshDemoDataIfStale } from "../lib/demo.js";
 import { limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
 import { phoneSchema, validationMessage } from "../lib/phone.js";
 import { prisma } from "../lib/prisma.js";
@@ -117,6 +117,7 @@ authRouter.post("/demo", limitLoginAttempts, async (request, response) => {
     response.status(503).json({ error: "Demo račun trenutno nije dostupan" });
     return;
   }
+  noteDemoActivity(user);
   sendAuthResponse(user, request, response);
 });
 

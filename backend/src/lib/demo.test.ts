@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { planDemoData, shopDate, shopInstant } from "./demo.js";
+import { DEMO_IDLE_MS, DEMO_MAX_AGE_MS, planDemoData, shopDate, shopInstant, shouldResetDemo } from "./demo.js";
 import { MAX_ACTIVE_BOOKINGS_PER_USER } from "./shopConfig.js";
 import { isShopClosedDay, shopWeekdayMinute } from "./workingHours.js";
 
@@ -52,4 +52,19 @@ test("the demo customer can still book, and the barber has requests and a cancel
 
 test("the plan is reproducible for the same day", () => {
   assert.deepEqual(planDemoData({ now, barber: "Harun", customer, guests }), plan);
+});
+
+test("demo data resets for a new visitor, not while someone is still using it", () => {
+  const start = 1_000_000_000_000;
+  const minute = 60_000;
+  // Fresh process (deploy or cold start): build it.
+  assert.equal(shouldResetDemo({ now: start, lastResetAt: 0, lastActivityAt: 0 }), true);
+  // Someone was active 5 minutes ago: keep their changes.
+  assert.equal(shouldResetDemo({ now: start + 30 * minute, lastResetAt: start, lastActivityAt: start + 25 * minute }), false);
+  // Nobody used it for the idle period: the next visitor starts fresh.
+  assert.equal(shouldResetDemo({ now: start + 50 * minute, lastResetAt: start, lastActivityAt: start + 50 * minute - DEMO_IDLE_MS }), true);
+  // Reset a moment ago and no activity since: no second reset.
+  assert.equal(shouldResetDemo({ now: start + minute, lastResetAt: start, lastActivityAt: 0 }), false);
+  // Busy all along, but the data is old enough that "today" has moved on.
+  assert.equal(shouldResetDemo({ now: start + DEMO_MAX_AGE_MS, lastResetAt: start, lastActivityAt: start + DEMO_MAX_AGE_MS - minute }), true);
 });

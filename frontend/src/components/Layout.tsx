@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Lenis from 'lenis'
-import Logo from '../assets/favicon.svg'
+import Logo from '../assets/logo.webp'
 import { refreshSession, wakeBackend, logout, useBackendStatus, useSession } from '../lib/session.ts'
 import ServerWakeNotice from './ServerWakeNotice.tsx'
 import PageLoader from './PageLoader.tsx'

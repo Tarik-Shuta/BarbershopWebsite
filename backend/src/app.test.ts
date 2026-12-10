@@ -33,3 +33,10 @@ test("returns a payload-too-large response for oversized request bodies", async 
   assert.equal(response.status, 413);
   assert.deepEqual(await response.json(), { error: "Zahtjev je prevelik" });
 });
+test("responses carry security headers and do not advertise Express", async () => {
+  const response = await postJson("{invalid");
+  assert.equal(response.headers.get("x-powered-by"), null);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.ok(response.headers.get("content-security-policy")?.includes("default-src 'self'"));
+});

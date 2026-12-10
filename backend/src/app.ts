@@ -1,4 +1,5 @@
 import cors from "cors";
+import helmet from "helmet";
 import express, {
   type NextFunction,
   type Request,
@@ -16,6 +17,7 @@ import { BOOKING_HORIZON_DAYS, CANCELLATION_CUTOFF_HOURS, CLOSED_WEEKDAYS, MAX_A
 class DisallowedOriginError extends Error {}
 
 const app = express();
+app.disable("x-powered-by");
 
 // The hosted service terminates HTTPS at its reverse proxy. Trust its forwarded
 // protocol so request.secure reflects the original browser connection.
@@ -24,6 +26,10 @@ if (!Number.isInteger(proxyHops) || proxyHops < 0) throw new Error("TRUST_PROXY_
 app.set("trust proxy", proxyHops);
 
 const frontendUrls = getFrontendUrls();
+
+// Standard security headers (nosniff, frame denial, a strict CSP, HSTS, no referrer
+// leaks). The API only serves JSON, so helmet's defaults fit without exceptions.
+app.use(helmet());
 
 app.use(
     cors({

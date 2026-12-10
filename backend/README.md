@@ -12,7 +12,7 @@ The API uses Node.js 24, Express 5, TypeScript, PostgreSQL, Prisma, and Zod.
 
 The seed creates barber accounts for Harun, Kenan, and Ajdin, plus `customer@urban-barbershop.local`. The shared seed password is the value of `SEED_PASSWORD`; barber emails use `<name>@urban-barbershop.local`.
 
-Set `DEMO_MODE=true` to offer one-click demo accounts on the login page (`POST /api/auth/demo` with `{ "role": "customer" | "barber" }`). The demo barber is `DEMO_BARBER` (default `Harun`), and that barber's schedule is regenerated whenever the demo data is more than 3 hours old: walk-ins, demo-account bookings, time off and weekly hours are replaced, while bookings of real registered customers are kept. Only enable it on the showcase deployment. See `src/lib/demo.ts`.
+Set `DEMO_MODE=true` to offer one-click demo accounts on the login page (`POST /api/auth/demo` with `{ "role": "customer" | "barber" }`). The demo barber is `DEMO_BARBER` (default `Harun`), and that barber's schedule is regenerated on a demo login after a restart, after 20 minutes without any demo-account request, or once the data is 3 hours old: walk-ins, demo-account bookings, time off and weekly hours are replaced, while bookings of real registered customers are kept. Only enable it on the showcase deployment. See `src/lib/demo.ts`.
 
 The health check is `GET /health`. It reports whether both the API and its database are reachable. Create a booking with `POST /api/bookings` using JSON fields `barber`, `service`, and an ISO 8601 future `startsAt`; `notes` is optional. The customer name and phone come from the signed-in account. Invalid payloads receive a `400` response.
 

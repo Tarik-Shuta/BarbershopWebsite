@@ -290,7 +290,7 @@ export default function Account() {
                     <Scissors className="size-4 shrink-0" aria-hidden="true" /> Demo barber
                   </button>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-white/40">Demo podaci se automatski osvježavaju svakih nekoliko sati.</p>
+                <p className="mt-2 text-xs leading-relaxed text-white/40">Demo računi su zajednički; podaci se vraćaju na početno stanje kad niko nije koristio demo 20 minuta.</p>
               </div>
             )}
           </div>

@@ -59,6 +59,8 @@ model Booking {
 
   @@index([startsAt, status])
   @@index([barber, startsAt])
+  // Customers' own bookings: /bookings/mine and the active-booking limit.
+  @@index([userId])
 }
 
 // A period a barber does not work (day off, holiday, break). Customers cannot

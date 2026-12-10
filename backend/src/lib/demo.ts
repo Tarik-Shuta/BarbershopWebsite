@@ -4,13 +4,17 @@ import { hashPassword } from "./auth.js";
 import { scheduleLockKey, takeLock } from "./locks.js";
 import { prisma } from "./prisma.js";
 import { CLOSED_WEEKDAYS, SERVICES } from "./shopConfig.js";
+import { DEMO_EMAIL_DOMAIN, demoBarberName, lastDemoActivityAt } from "./demoActivity.js";
+
+export { DEMO_EMAIL_DOMAIN, demoBarberName, isDemoMode, noteDemoActivity } from "./demoActivity.js";
 
 /**
  * Demo mode for the public showcase deployment. With DEMO_MODE=true, visitors can sign
  * in as a demo customer or as the demo barber with one click (POST /api/auth/demo).
- * The demo barber's schedule and the demo accounts' bookings are regenerated relative
- * to "now" whenever they are older than DEMO_REFRESH_INTERVAL_MS, so a visitor always
- * finds a lived-in dashboard instead of an empty or months-old one.
+ * All visitors share these accounts. The demo barber's schedule and the demo accounts'
+ * bookings are regenerated relative to "now" on a demo login when the previous visitor
+ * has left or the data is getting old (see shouldResetDemo), so a visitor finds a
+ * lived-in dashboard instead of an empty, used-up or months-old one.
  *
  * A reset deletes, for the demo barber, every booking without an account (walk-ins),
  * every booking of a demo account, their time off and their weekly hours. Bookings of
@@ -18,7 +22,6 @@ import { CLOSED_WEEKDAYS, SERVICES } from "./shopConfig.js";
  */
 
 const SHOP_TIME_ZONE = "Europe/Sarajevo";
-export const DEMO_EMAIL_DOMAIN = "demo.urban-barbershop.local";
 export const DEMO_CUSTOMER = { name: "Demo Klijent", email: `klijent@${DEMO_EMAIL_DOMAIN}`, phone: "+38761000111" };
 /** Registered demo customers who own the generated requests, so the barber sees real account details. */
 export const DEMO_GUESTS = [
@@ -38,14 +41,14 @@ const WALK_INS = [
   { name: "Vedad Karić", phone: "+38762555206" },
 ];
 
-export const DEMO_REFRESH_INTERVAL_MS = 3 * 60 * 60 * 1000;
+/** Demo data is never older than this, so "today" in it stays today. */
+export const DEMO_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+/** No demo account used for this long: the last visitor has left, start the next one fresh. */
+export const DEMO_IDLE_MS = 20 * 60 * 1000;
 const HISTORY_DAYS = 14;
 const UPCOMING_DAYS = 7;
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-
-export const isDemoMode = () => process.env.DEMO_MODE === "true";
-export const demoBarberName = () => process.env.DEMO_BARBER?.trim() || "Harun";
 
 // --- Shop-time calendar ----------------------------------------------------
 
@@ -257,17 +260,25 @@ export async function resetDemoData(now = new Date()) {
   }, { maxWait: 10_000, timeout: 30_000 });
 }
 
+/**
+ * Whether a demo login should regenerate the data first: this process has not built it
+ * yet (fresh deploy or cold start), nobody has used a demo account for DEMO_IDLE_MS, or
+ * the data is older than DEMO_MAX_AGE_MS. While a visitor keeps using the demo (the
+ * dashboard polls every minute), switching between the two demo accounts keeps their changes.
+ */
+export function shouldResetDemo(state: { now: number; lastResetAt: number; lastActivityAt: number }) {
+  if (state.lastResetAt === 0) return true;
+  if (state.now - state.lastResetAt >= DEMO_MAX_AGE_MS) return true;
+  return state.now - Math.max(state.lastActivityAt, state.lastResetAt) >= DEMO_IDLE_MS;
+}
+
 let lastResetAt = 0;
 let resetInFlight: Promise<void> | null = null;
 
-/**
- * Regenerates the demo data when it is older than DEMO_REFRESH_INTERVAL_MS (or this
- * process has not done it yet, e.g. after the free host's cold start). Concurrent
- * demo logins share one reset.
- */
+/** Regenerates the demo data when shouldResetDemo says so. Concurrent demo logins share one reset. */
 export function refreshDemoDataIfStale(): Promise<void> {
   if (resetInFlight) return resetInFlight;
-  if (Date.now() - lastResetAt < DEMO_REFRESH_INTERVAL_MS) return Promise.resolve();
+  if (!shouldResetDemo({ now: Date.now(), lastResetAt, lastActivityAt: lastDemoActivityAt() })) return Promise.resolve();
   resetInFlight = resetDemoData()
     .then(() => { lastResetAt = Date.now(); })
     .finally(() => { resetInFlight = null; });

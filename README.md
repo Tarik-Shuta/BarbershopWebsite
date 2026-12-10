@@ -4,7 +4,7 @@ A full-stack booking app for a barbershop. Customers book a barber and a service
 
 **Live demo: [urban-barbershop.onrender.com](https://urban-barbershop.onrender.com)**
 
-> On the login page, click **Demo klijent** or **Demo barber** to sign in without registering. The demo is filled with two weeks of history, a week of appointments and open requests, and it refreshes itself every few hours.
+> On the login page, click **Demo klijent** or **Demo barber** to sign in without registering. The demo is filled with two weeks of history, a week of appointments and open requests, and it starts fresh for each new visitor.
 > It runs on free hosting, so the first request after a quiet period can take up to a minute while the server wakes up. The site shows a notice while it waits.
 
 The interface is in Bosnian, because the app is built for a shop in Bosnia and Herzegovina.
@@ -87,6 +87,7 @@ Other rules need locks too: the 3-active-bookings limit (per-user lock), and tim
 - Tokens are signed with HMAC-SHA256 (`payload.signature`) and checked with a constant-time comparison. Passwords are hashed with **scrypt**.
 - The token is sent as an **HttpOnly, SameSite=Lax** cookie scoped to `/api`, plus `Secure` behind HTTPS (`trust proxy` is configured for the host's proxy).
 - **CSRF guard**: cookie-authenticated writes must come from an `Origin` on the allowlist.
+- Security headers via **helmet** (strict CSP, `nosniff`, frame protection, HSTS).
 - In-memory **rate limiting** on login and registration, per IP and per email.
 - In production the server refuses to start without a ≥32-byte secret.
 
@@ -100,7 +101,7 @@ Services, the booking horizon, the active-booking limit, the cancellation cutoff
 Unanswered requests become `EXPIRED` the next time anyone reads them, with one indexed `UPDATE`. Cancellations and decisions are single conditional updates (`WHERE status IN (…) AND startsAt >= …`), so a customer cancelling and a barber deciding at the same moment can't overwrite each other.
 
 ### A demo that stays fresh
-With `DEMO_MODE=true`, the login page offers one-click demo accounts. The first demo login after a cold start, or more than 3 hours after the last reset, regenerates the demo barber's schedule relative to the current date: history, upcoming appointments, open requests, an unseen cancellation and a time-off block. Real customers' bookings are left untouched. The generator is a pure, seeded function with its own tests ([`backend/src/lib/demo.ts`](backend/src/lib/demo.ts)).
+With `DEMO_MODE=true`, the login page offers one-click demo accounts that all visitors share. A demo login regenerates the demo barber's schedule around the current date (history, upcoming appointments, open requests, an unseen cancellation and a time-off block) when the previous visitor has left: after a cold start, after 20 minutes without demo activity, or once the data is 3 hours old. While someone is still using the demo, switching between the customer and barber accounts keeps their changes. Real customers' bookings are left untouched. The generator is a pure, seeded function with its own tests ([`backend/src/lib/demo.ts`](backend/src/lib/demo.ts)).
 
 ### Built for a host that sleeps
 The free backend cold-starts. The frontend pings `/api/health` first, shows a wake-up notice if the answer is slow, and holds API calls until the server responds instead of failing.

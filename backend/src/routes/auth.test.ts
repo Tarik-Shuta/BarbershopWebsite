@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { registerSchema } from "./auth.js";
+import { demoLoginSchema, registerSchema } from "./auth.js";
 
 const valid = { name: "Sam Barber", phone: "061 123 456", email: "sam@example.com" };
 
@@ -18,4 +18,11 @@ test("registration rejects an invalid email", () => {
 test("registration rejects a fake phone number and stores a normalized one", () => {
   assert.equal(registerSchema.safeParse({ ...valid, phone: "123456", password: "123456" }).success, false);
   assert.equal(registerSchema.safeParse({ ...valid, phone: "+387 61 123 456", password: "123456" }).data?.phone, "+38761123456");
+});
+
+test("demo login accepts only the customer and barber roles", () => {
+  assert.equal(demoLoginSchema.safeParse({ role: "customer" }).success, true);
+  assert.equal(demoLoginSchema.safeParse({ role: "barber" }).success, true);
+  assert.equal(demoLoginSchema.safeParse({ role: "BARBER" }).success, false);
+  assert.equal(demoLoginSchema.safeParse({}).success, false);
 });

@@ -1,90 +1,163 @@
 # Urban Barbershop
 
-A full-stack barbershop booking application built as a personal project to practice modern frontend and backend development.
+A full-stack booking app for a barbershop. Customers book a barber and a service in 30-minute slots. Barbers run their day from a dashboard: they accept or decline requests, add walk-ins, block time off and set their weekly hours.
 
-The app allows customers to create an account, view available appointment times, book a barber and service, and track their bookings. Barbers have their own dashboard where they can review, accept, or decline appointment requests and manage their schedule.
+**Live demo: [urban-barbershop.onrender.com](https://urban-barbershop.onrender.com)**
+
+> On the login page, click **Demo klijent** or **Demo barber** to sign in without registering. The demo is filled with two weeks of history, a week of appointments and open requests, and it refreshes itself every few hours.
+> It runs on free hosting, so the first request after a quiet period can take up to a minute while the server wakes up. The site shows a notice while it waits.
+
+The interface is in Bosnian, because the app is built for a shop in Bosnia and Herzegovina.
 
 ## Features
 
-- Responsive barbershop website
-- Customer registration and login
-- Appointment booking with available time slots
-- Customer booking history and status tracking
-- Customer booking cancellation (up to 2 hours before the appointment)
-- Barber dashboard for managing appointments, with cancellation notices and barber-side cancellation
-- Unanswered requests expire automatically at their start time
-- Barber days off, holidays and breaks that customers cannot book
-- Weekly working hours per barber; the shop is closed on Sundays
-- Role-based access for customers and barbers
-- Interactive Mapbox location section
-- PostgreSQL database with Prisma ORM
-- Backend validation and booking conflict protection
+**Customers**
+- Register and log in (HttpOnly cookie session)
+- Pick a barber, service, day and a free slot, with taken, off-duty and closed slots greyed out
+- Track their requests: pending, confirmed, declined, cancelled or expired
+- Cancel up to 2 hours before the appointment and see the barber's reason when the barber cancels
 
-## Tech Stack
+**Barbers**
+- **Day book**: a timeline of the day's confirmed appointments, time off and hours they don't work
+- Accept or decline requests; new requests get a "Novo" tag, a toast and a count in the tab title
+- Add walk-in and phone bookings, which are confirmed right away
+- Cancel appointments with a reason the customer sees
+- Block days off, holidays and breaks, and set regular weekly hours
+- See customer cancellations they haven't acknowledged yet
+- The dashboard refreshes every 60 seconds while it is visible
 
-**Frontend**
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- React Router
-- Mapbox GL JS
+**Shop rules (enforced by the server)**
+- Slots every 30 minutes, 10:00–19:30, in the shop's time zone (`Europe/Sarajevo`), whatever the visitor's own time zone
+- Customers can book up to 30 days ahead and hold at most 3 active bookings
+- The shop is closed on Sundays
+- Requests nobody answered before their start time expire automatically
 
-**Backend**
-- Node.js
-- Express
-- TypeScript
-- Prisma ORM
-- PostgreSQL
-- Zod
+## Tech stack
 
-## Project Structure
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, React Compiler, Motion, Mapbox GL |
+| Backend | Node.js 24, Express 5, TypeScript (ESM), Zod |
+| Database | PostgreSQL, Prisma 6 |
+| Testing | `node:test` (backend and frontend logic) |
+| Hosting | Render (static site + web service), Supabase (PostgreSQL) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React SPA"]
+    subgraph Render
+        S["Static site<br/>urban-barbershop.onrender.com"]
+        A["Express API<br/>web service"]
+    end
+    D[("Supabase<br/>PostgreSQL")]
+
+    B -- "pages and assets" --> S
+    B -- "/api/* (same origin)" --> S
+    S -- "rewrite /api/*" --> A
+    A -- "Prisma" --> D
+```
+
+The browser only ever talks to the frontend's own origin. The static host rewrites `/api/*` to the backend, and Vite's dev server does the same locally. That keeps the auth cookie first-party, which Safari and Firefox require.
 
 ```text
 BarbershopWebsite/
-├── frontend/   # React frontend
-├── backend/    # Express API and Prisma database layer
-└── README.md
+├── backend/
+│   ├── prisma/          # schema, migrations, local seed script
+│   └── src/
+│       ├── lib/         # auth, locks, slot rules, working hours, demo data
+│       └── routes/      # auth, bookings, time off, working hours
+└── frontend/
+    └── src/
+        ├── pages/       # Home, Book, Account, Profile, BarberDashboard
+        ├── components/  # site sections and dashboard/ (day book, requests, …)
+        └── lib/         # session store, shop-time date helpers
 ```
 
-## Running Locally
+## Engineering highlights
 
-### Backend
+### No double bookings, even under concurrent requests
+Checking "is this slot free?" and then inserting is a race: two customers can pass the check at the same moment. So every booking insert runs in a transaction that first takes a **Postgres advisory lock** on `[barber, startsAt]`. The second request waits, then sees the first booking and gets a `409`. A **partial unique index** on active bookings (`PENDING`/`CONFIRMED` only, so cancelled slots can be rebooked) backs this up at the database level. Prisma can't model partial indexes, so it lives in a raw-SQL migration.
+
+### A consistent lock order
+Other rules need locks too: the 3-active-bookings limit (per-user lock), and time off or weekly hours that must not change while a booking is being checked against them (per-barber schedule lock, **shared** by booking inserts and **exclusive** for schedule changes). Every code path takes locks in the same order, `user → schedule → slot`, so transactions can't deadlock. See [`backend/src/lib/locks.ts`](backend/src/lib/locks.ts).
+
+### Hand-rolled, hardened auth
+- Tokens are signed with HMAC-SHA256 (`payload.signature`) and checked with a constant-time comparison. Passwords are hashed with **scrypt**.
+- The token is sent as an **HttpOnly, SameSite=Lax** cookie scoped to `/api`, plus `Secure` behind HTTPS (`trust proxy` is configured for the host's proxy).
+- **CSRF guard**: cookie-authenticated writes must come from an `Origin` on the allowlist.
+- In-memory **rate limiting** on login and registration, per IP and per email.
+- In production the server refuses to start without a ≥32-byte secret.
+
+### Time zones handled on purpose
+All shop rules (opening hours, closed days, "today", the booking horizon) are computed in `Europe/Sarajevo`, on both the server and the client, never in the browser's own zone. A visitor abroad sees the same slots as a local one, and daylight-saving changes don't shift appointments. These rules are unit tested, DST transitions included.
+
+### The server owns the rules
+Services, the booking horizon, the active-booking limit, the cancellation cutoff and closed days are defined once on the backend and served to the frontend (`/api/services`, `/api/booking-rules`). The UI never hardcodes a rule the server enforces.
+
+### Lazy state transitions instead of cron jobs
+Unanswered requests become `EXPIRED` the next time anyone reads them, with one indexed `UPDATE`. Cancellations and decisions are single conditional updates (`WHERE status IN (…) AND startsAt >= …`), so a customer cancelling and a barber deciding at the same moment can't overwrite each other.
+
+### A demo that stays fresh
+With `DEMO_MODE=true`, the login page offers one-click demo accounts. The first demo login after a cold start, or more than 3 hours after the last reset, regenerates the demo barber's schedule relative to the current date: history, upcoming appointments, open requests, an unseen cancellation and a time-off block. Real customers' bookings are left untouched. The generator is a pure, seeded function with its own tests ([`backend/src/lib/demo.ts`](backend/src/lib/demo.ts)).
+
+### Built for a host that sleeps
+The free backend cold-starts. The frontend pings `/api/health` first, shows a wake-up notice if the answer is slow, and holds API calls until the server responds instead of failing.
+
+## Running locally
+
+**Prerequisites:** Node.js 24 and a PostgreSQL database (local, or a free Supabase project).
+
+### 1. Backend
 
 ```bash
 cd backend
 npm install
+cp .env.example .env      # then fill in the values below
 npm run db:generate
-npm run db:deploy
-npm run dev
+npm run db:deploy         # apply migrations
+npm run db:seed           # barbers Harun, Kenan, Ajdin + a test customer (local DB only)
+npm run dev               # http://localhost:3000
 ```
 
-Create a `.env` file with:
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `AUTH_SECRET` | Token signing secret; generate one with `openssl rand -base64 48` |
+| `FRONTEND_URL` | Comma-separated allowed origins (CORS and CSRF), e.g. `http://localhost:5173` |
+| `PORT` | API port, default `3000` |
+| `TRUST_PROXY_HOPS` | Reverse proxies in front of the API, `1` on Render |
+| `SEED_PASSWORD` | Password for the seeded accounts (≥ 8 characters) |
+| `DEMO_MODE` | `true` enables the one-click demo accounts. **It regenerates the demo barber's schedule, so never enable it for a real shop.** |
+| `DEMO_BARBER` | Barber the demo barber login uses, default `Harun` |
 
-```env
-DATABASE_URL=your_postgresql_connection_string
-AUTH_SECRET=replace_with_a_random_secret
-FRONTEND_URL=http://localhost:5173
-PORT=3000
-```
+The seed script creates `harun@`, `kenan@` and `ajdin@urban-barbershop.local` (barbers) and `customer@urban-barbershop.local`, all with `SEED_PASSWORD`.
 
-Generate a strong secret with `openssl rand -base64 48` and use the output for `AUTH_SECRET`.
-
-### Frontend
+### 2. Frontend
 
 ```bash
 cd frontend
 npm install
-npm run dev
+cp .env.example .env.local   # then set VITE_MAPBOX_ACCESS_TOKEN
+npm run dev                  # http://localhost:5173
 ```
 
-Create a `.env.local` file with:
+Leave `VITE_API_URL` empty: the Vite dev server proxies `/api` to `http://localhost:3000`. Set `API_PROXY_TARGET` to proxy to another backend.
 
-```env
-VITE_API_URL=http://localhost:3000
-VITE_MAPBOX_ACCESS_TOKEN=your_mapbox_token
+### Tests and checks
+
+```bash
+cd backend  && npm test                    # slots, working hours, demo data, validation
+cd frontend && npm test && npm run lint    # shop-time date helpers, phone validation
 ```
 
-## What I Practiced
+## Deployment
 
-This project gave me hands-on experience with building and connecting a complete web application, including responsive UI development, authentication, REST APIs, database design, role-based functionality, form validation, deployment configuration, and frontend/backend integration.
+- **Database:** create a Supabase project and run `npm run db:deploy` against it.
+- **Backend (Render web service):** root `backend`, build `npm install && npm run db:generate && npm run build`, start `npm start`. Set `DATABASE_URL`, `AUTH_SECRET`, `FRONTEND_URL` (the frontend's exact origin), and `DEMO_MODE=true` for the public demo. `GET /health` reports whether the database is reachable.
+- **Frontend (Render static site):** root `frontend`, build `npm install && npm run build`, publish `dist`. Add a rewrite from `/api/*` to `https://<backend>/api/*` **before** the SPA fallback `/*` → `/index.html`. Set `VITE_MAPBOX_ACCESS_TOKEN` before building, because `VITE_*` values are embedded at build time.
+
+## What I learned
+
+Building this taught me that the hard part of a booking system is correctness under concurrency, not the forms: race conditions, lock ordering, and making the database enforce invariants instead of trusting application checks. I also learned how cookies, CORS and CSRF interact once the frontend and backend are on different hosts, how to treat time zones and daylight-saving time explicitly, and how to deploy and debug a full-stack app on free infrastructure.

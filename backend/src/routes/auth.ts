@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { clearAuthCookie, createToken, hashPassword, optionalAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
+import { DEMO_CUSTOMER, demoBarberName, isDemoMode, refreshDemoDataIfStale } from "../lib/demo.js";
 import { limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
 import { phoneSchema, validationMessage } from "../lib/phone.js";
 import { prisma } from "../lib/prisma.js";
@@ -79,6 +80,43 @@ authRouter.post("/login", limitLoginAttempts, async (request, response) => {
   }
 
   const { passwordHash: _passwordHash, ...user } = account;
+  sendAuthResponse(user, request, response);
+});
+
+export const demoLoginSchema = z.object({ role: z.enum(["customer", "barber"]) });
+
+/** Whether the one-click demo accounts are offered (DEMO_MODE=true). */
+authRouter.get("/demo", (_request, response) => {
+  response.json({ enabled: isDemoMode() });
+});
+
+/** One-click sign-in as the demo customer or the demo barber; see lib/demo.ts. */
+authRouter.post("/demo", limitLoginAttempts, async (request, response) => {
+  if (!isDemoMode()) {
+    response.status(404).json({ error: "Ruta nije pronađena" });
+    return;
+  }
+  const parsed = demoLoginSchema.safeParse(request.body);
+  if (!parsed.success) {
+    response.status(400).json({ error: "Odaberite demo račun" });
+    return;
+  }
+
+  try {
+    await refreshDemoDataIfStale();
+  } catch (error) {
+    // Stale demo data beats no demo at all: log it and still sign the visitor in.
+    console.error("Demo data reset failed:", error);
+  }
+
+  const user = await prisma.user.findFirst({
+    where: parsed.data.role === "barber" ? { role: "BARBER", barberName: demoBarberName() } : { email: DEMO_CUSTOMER.email },
+    select: publicUserFields,
+  });
+  if (!user) {
+    response.status(503).json({ error: "Demo račun trenutno nije dostupan" });
+    return;
+  }
   sendAuthResponse(user, request, response);
 });
 

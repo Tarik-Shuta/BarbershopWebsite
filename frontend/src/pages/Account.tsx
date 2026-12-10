@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Scissors, UserRound } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, saveSession, useSession, type SessionUser } from "../lib/session.ts";
 import { INVALID_PHONE_MESSAGE, isValidPhone } from "../lib/phone.ts";
@@ -9,12 +10,23 @@ export default function Account() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   // Pages that need an account send visitors here with { from }; send them back after login.
   const from = (location.state as { from?: string } | null)?.from;
   const returnTo = from?.startsWith("/") && !from.startsWith("//") ? from : null;
   const destination = (user: SessionUser) => (user.role === "BARBER" ? "/barber" : returnTo ?? "/profile");
+
+  // The showcase deployment offers one-click demo accounts; the backend decides (DEMO_MODE).
+  useEffect(() => {
+    let cancelled = false;
+    api("/auth/demo")
+      .then((response) => (response.ok ? response.json() : { enabled: false }))
+      .then((result: { enabled?: boolean }) => { if (!cancelled) setDemoEnabled(result.enabled === true); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   if (session.user) return <Navigate to={destination(session.user)} replace />;
 
@@ -30,17 +42,19 @@ export default function Account() {
       return;
     }
 
+    await signIn(`/auth/${mode === "login" ? "login" : "register"}`, payload);
+  }
+
+  async function signIn(path: string, payload: object) {
+    if (submitting) return;
     setError("");
     setSubmitting(true);
 
     try {
-      const response = await api(
-          `/auth/${mode === "login" ? "login" : "register"}`,
-          {
-            method: "POST",
-            body: JSON.stringify(payload),
-          }
-      );
+      const response = await api(path, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
 
       const result = (await response.json()) as {
         error?: string;
@@ -75,6 +89,12 @@ export default function Account() {
       "focus:bg-[#09213b] focus:ring-2 focus:ring-cyan-300/10";
 
   const label = "block text-[13px] font-medium text-white/70";
+
+  const demoButton =
+      "flex items-center justify-center gap-2 rounded-lg border border-cyan-300/25 bg-cyan-400/[0.06] " +
+      "px-3 py-2 text-sm font-semibold text-cyan-100 transition-all duration-200 " +
+      "hover:border-cyan-300/50 hover:bg-cyan-400/10 focus-visible:outline-2 focus-visible:outline-cyan-300 " +
+      "disabled:cursor-not-allowed disabled:opacity-60";
 
   const tab = (active: boolean) =>
       `flex-1 rounded-md px-4 py-1.5 text-sm font-medium transition-all duration-200 ${
@@ -258,6 +278,21 @@ export default function Account() {
                         : "Napravi račun"}
               </button>
             </form>
+
+            {demoEnabled && (
+              <div className="mt-5 border-t border-white/8 pt-4">
+                <p className="text-[13px] font-medium text-white/70">Samo razgledate? Uđite u demo račun:</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button type="button" disabled={submitting} onClick={() => signIn("/auth/demo", { role: "customer" })} className={demoButton}>
+                    <UserRound className="size-4 shrink-0" aria-hidden="true" /> Demo klijent
+                  </button>
+                  <button type="button" disabled={submitting} onClick={() => signIn("/auth/demo", { role: "barber" })} className={demoButton}>
+                    <Scissors className="size-4 shrink-0" aria-hidden="true" /> Demo barber
+                  </button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-white/40">Demo podaci se automatski osvježavaju svakih nekoliko sati.</p>
+              </div>
+            )}
           </div>
         </div>
       </section>

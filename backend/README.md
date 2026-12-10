@@ -8,9 +8,11 @@ The API uses Node.js 24, Express 5, TypeScript, PostgreSQL, Prisma, and Zod.
 2. From this directory, install dependencies with `npm install`.
 3. Generate the Prisma client and apply committed migrations with `npm run db:generate` and `npm run db:deploy`.
 4. Copy `.env.example` to `.env`, set `SEED_PASSWORD` to a password of at least 8 characters, then run `npm run db:seed` to create the development barber and demo customer accounts. The script refuses to run in production.
-5. Start the development server with `npm run dev`. From `frontend`, run `npm run dev` in a second terminal. Copy `frontend/.env.example` to `.env.local`; set `VITE_API_URL` to `http://localhost:3000` for local work.
+5. Start the development server with `npm run dev`. From `frontend`, run `npm run dev` in a second terminal. Copy `frontend/.env.example` to `.env.local` and leave `VITE_API_URL` empty: the Vite dev server proxies `/api` to `http://localhost:3000`.
 
 The seed creates barber accounts for Harun, Kenan, and Ajdin, plus `customer@urban-barbershop.local`. The shared seed password is the value of `SEED_PASSWORD`; barber emails use `<name>@urban-barbershop.local`.
+
+Set `DEMO_MODE=true` to offer one-click demo accounts on the login page (`POST /api/auth/demo` with `{ "role": "customer" | "barber" }`). The demo barber is `DEMO_BARBER` (default `Harun`), and that barber's schedule is regenerated whenever the demo data is more than 3 hours old: walk-ins, demo-account bookings, time off and weekly hours are replaced, while bookings of real registered customers are kept. Only enable it on the showcase deployment. See `src/lib/demo.ts`.
 
 The health check is `GET /health`. It reports whether both the API and its database are reachable. Create a booking with `POST /api/bookings` using JSON fields `barber`, `service`, and an ISO 8601 future `startsAt`; `notes` is optional. The customer name and phone come from the signed-in account. Invalid payloads receive a `400` response.
 

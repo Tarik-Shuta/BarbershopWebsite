@@ -12,7 +12,7 @@ export default function Home() {
     const [showMap, setShowMap] = useState(false);
 
     return (
-        <main className="overflow-hidden bg-[#041426] text-white">
+        <div className="overflow-hidden bg-[#041426] text-white">
 
 
             {/* =========================================================
@@ -192,7 +192,7 @@ export default function Home() {
                 className="
          relative scroll-mt-24 overflow-hidden
          border-t border-white/5
-         pt-24 pb-10
+         pt-16 pb-6
           sm:pt-32 sm:pb-14
     "
             >
@@ -208,10 +208,10 @@ export default function Home() {
                     "
                 />
 
-                <div data-reveal className="relative mx-auto grid max-w-7xl gap-14 px-6 lg:grid-cols-2 lg:items-center lg:px-8 mb-12">
+                <div data-reveal className="relative mx-auto mb-12 grid max-w-7xl gap-10 px-6 sm:gap-14 lg:grid-cols-2 lg:items-center lg:px-8">
 
-                    {/* Image */}
-                    <div className="relative">
+                    {/* Map: below the text on phones, beside it from lg */}
+                    <div className="relative order-2 lg:order-1">
                         <div
                             className="
                                 absolute -inset-3
@@ -231,7 +231,7 @@ export default function Home() {
                                 bg-white/5
                                 shadow-[0_10px_100px_rgba(0,0,0,0.35)]
                             ">
-                            <div className="h-120">
+                            <div className="h-72 sm:h-96 lg:h-120">
                                 {showMap ? (
                                     <Suspense
                                         fallback={
@@ -255,9 +255,14 @@ export default function Home() {
                                     <button
                                         type="button"
                                         onClick={() => setShowMap(true)}
-                                        className="flex h-full w-full items-center justify-center bg-[#071c33] text-sm font-semibold text-cyan-300 transition-colors hover:bg-[#0a2542] hover:text-cyan-200 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cyan-300"
+                                        className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle_at_50%_40%,rgba(34,211,238,0.12),transparent_55%)] bg-[#071c33] text-sm font-semibold text-cyan-300 transition-colors hover:bg-[#0a2542] hover:text-cyan-200 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cyan-300"
                                     >
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-9">
+                                            <path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21Z" />
+                                            <circle cx="12" cy="9.5" r="2.5" />
+                                        </svg>
                                         Prikaži mapu
+                                        <span className="text-xs font-normal text-white/45">Emira Bogunića Čarlija 27</span>
                                     </button>
                                 )}
                             </div>
@@ -267,7 +272,7 @@ export default function Home() {
                     </div>
 
                     {/* *******************Content desna strana O NAMA ******************* */}
-                    <div className="lg:pl-8">
+                    <div className="order-1 lg:order-2 lg:pl-8">
                         <p
                             className="
                                 text-xs font-semibold uppercase
@@ -281,7 +286,7 @@ export default function Home() {
 
                         <h2
                             className="
-                                mt-5 max-w-xl
+                                mx-auto mt-3! max-w-xl
                                 text-4xl leading-tight font-bold
                                 tracking-[-0.035em]
                                 text-white
@@ -347,6 +352,6 @@ export default function Home() {
                     </p>
                 </div>
             </footer>
-        </main>
+        </div>
     );
 }

@@ -101,7 +101,7 @@ export default function TimeOffManager() {
     <section aria-labelledby="time-off-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-md">
-          <h2 id="time-off-heading" className="m-0! text-4xl! leading-none! font-semibold! tracking-tight! text-white">Neradni dani i pauze</h2>
+          <h2 id="time-off-heading" className="m-0! text-3xl! leading-[1.05]! font-semibold! tracking-tight! text-balance text-white sm:text-4xl!">Neradni dani i pauze</h2>
           <p className="mt-3 text-sm text-white/60">Godišnji odmor, slobodan dan ili pauza izvan redovne sedmice. Klijenti u tom vremenu ne mogu rezervisati termin.</p>
         </div>
         {!open && (

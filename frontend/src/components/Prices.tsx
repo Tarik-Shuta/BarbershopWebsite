@@ -144,7 +144,7 @@ export default function Prices() {
         <section
             id="usluge"
             aria-labelledby="services-heading"
-            className="relative scroll-mt-24 overflow-hidden bg-[#041426] pt-16 pb-8 sm:pt-20 sm:pb-10"
+            className="relative scroll-mt-24 overflow-hidden bg-[#041426] pt-12 pb-8 sm:pt-20 sm:pb-10"
         >
             {/* Background glow */}
             <div
@@ -155,14 +155,14 @@ export default function Prices() {
 
             <div data-reveal className="relative mx-auto max-w-[90rem] px-5 sm:px-6 lg:px-8">
                 {/* Heading */}
-                <div className="mx-auto mb-12 max-w-2xl text-center">
+                <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-12">
                     <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300 sm:text-sm">
                         Usluge
                     </p>
 
                     <h2
                         id="services-heading"
-                        className="mt-4 text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
+                        className="mt-3! text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
                     >
                         Stil u svakom detalju.
                     </h2>
@@ -357,13 +357,13 @@ export default function Prices() {
                                             : ""
                                     }`}
                                 >
-                                    <span className="shrink-0 text-sm font-medium text-white sm:text-base">
+                                    <span className="min-w-0 text-left text-sm font-medium text-white sm:text-base">
                                         {service.name}
                                     </span>
 
                                     <span
                                         aria-hidden="true"
-                                        className="mx-1 flex-1 border-b border-dotted border-white/15"
+                                        className="mx-1 min-w-4 flex-1 border-b border-dotted border-white/15"
                                     />
 
                                     <span className="shrink-0 text-sm font-semibold text-cyan-300 sm:text-base">

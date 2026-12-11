@@ -249,7 +249,7 @@ export default function BarbershopMap() {
     return (
         <div
             ref={mapContainerRef}
-            className="relative z-10 h-full min-h-100 w-full"
+            className="relative z-10 h-full min-h-72 w-full"
         />
     );
 }

@@ -49,6 +49,16 @@ export default function BookAppointment() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState<Requested | null>(null);
+  // Below lg the ticket (and its button) sits under the whole form; a bottom bar stands in until it scrolls into view.
+  const [ticket, setTicket] = useState<HTMLElement | null>(null);
+  const [ticketInView, setTicketInView] = useState(false);
+
+  useEffect(() => {
+    if (!ticket) return;
+    const observer = new IntersectionObserver(([entry]) => setTicketInView(Boolean(entry?.isIntersecting)), { rootMargin: "0px 0px -40% 0px" });
+    observer.observe(ticket);
+    return () => observer.disconnect();
+  }, [ticket]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -322,7 +332,7 @@ export default function BookAppointment() {
               </Step>
             </div>
 
-            <aside className="book-rise lg:sticky lg:top-28" style={delay(320)}>
+            <aside ref={setTicket} className="book-rise lg:sticky lg:top-28" style={delay(320)}>
               <Ticket barber={barber} service={service} price={price} date={date} time={time} ready={complete}>
                 {notes && <p className="mb-4 line-clamp-2 text-sm text-white/55">„{notes}“</p>}
 
@@ -351,6 +361,30 @@ export default function BookAppointment() {
                 </p>
               )}
             </aside>
+
+            <div
+              inert={ticketInView}
+              className={`fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#071c33]/95 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-20px_50px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300 motion-reduce:transition-none lg:hidden ${
+                ticketInView ? "translate-y-full" : ""
+              }`}
+            >
+              {error && <p className="mx-auto mb-2 max-w-xl text-sm font-medium text-rose-300">{error}</p>}
+              <div className="mx-auto flex max-w-xl items-center gap-3">
+                <div className="min-w-0 flex-1 text-left">
+                  <p className="truncate text-sm font-semibold text-white tabular-nums">
+                    {time ? <>{time}<span className="font-normal text-white/60">, {longDate(date)}</span></> : "Novi termin"}
+                  </p>
+                  <p className="truncate text-xs text-white/50">{[barber, service].filter(Boolean).join(" · ") || "Barber, usluga i vrijeme"}</p>
+                </div>
+                <button
+                  type="submit"
+                  disabled={!canSubmit}
+                  className={`flex min-h-11 shrink-0 items-center justify-center rounded-full bg-cyan-400 px-5 text-sm font-semibold text-[#041426] transition-colors hover:bg-cyan-300 disabled:cursor-not-allowed disabled:bg-white/6 disabled:text-white/40 ${focusRing}`}
+                >
+                  {busy ? "Šaljem…" : missing || "Zatraži termin"}
+                </button>
+              </div>
+            </div>
           </form>
         )}
       </div>

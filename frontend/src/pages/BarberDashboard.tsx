@@ -296,7 +296,7 @@ export default function BarberDashboard() {
                 onClick={() => { void logout().finally(() => navigate("/account")); }}
                 aria-label="Odjava"
                 title="Odjava"
-                className={`${ghostButton} w-11 px-0 sm:w-auto sm:px-5`}
+                className={`${ghostButton} w-11 px-0! sm:w-auto sm:px-5!`}
               >
                 <LogOut className="size-4" aria-hidden="true" />
                 <span className="hidden sm:inline">Odjava</span>
@@ -320,7 +320,7 @@ export default function BarberDashboard() {
                   aria-controls={`panel-${id}`}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => selectTab(id)}
-                  className={`relative flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-t-lg px-1.5 text-[13px] whitespace-nowrap sm:text-sm transition-colors sm:flex-none sm:px-3 ${selected ? "text-white" : "text-white/50 hover:text-white/80"} ${focusRing}`}
+                  className={`relative flex min-h-12 min-w-0 flex-auto items-center justify-center gap-1 rounded-t-lg px-1 text-[13px] whitespace-nowrap sm:gap-1.5 sm:text-sm transition-colors sm:flex-none sm:px-3 ${selected ? "text-white" : "text-white/50 hover:text-white/80"} ${focusRing}`}
                 >
                   {id === "radno" ? (
                     <>
@@ -374,7 +374,7 @@ export default function BarberDashboard() {
             )}
             {tab === "zahtjevi" && (
               <>
-                <h2 className="m-0! mb-8! text-4xl! leading-none! font-semibold! tracking-tight! text-white">Zahtjevi</h2>
+                <h2 className="m-0! mb-6! text-3xl! leading-[1.05]! font-semibold! tracking-tight! text-white sm:mb-8! sm:text-4xl!">Zahtjevi</h2>
                 <RequestsList requests={requests} freshIds={freshIds} nowMs={nowMs} onDecide={decide} onShowDay={showDay} />
               </>
             )}
@@ -386,7 +386,7 @@ export default function BarberDashboard() {
             )}
             {tab === "zavrseni" && (
               <>
-                <h2 className="m-0! mb-8! text-4xl! leading-none! font-semibold! tracking-tight! text-white">Završeni termini</h2>
+                <h2 className="m-0! mb-6! text-3xl! leading-[1.05]! font-semibold! tracking-tight! text-white sm:mb-8! sm:text-4xl!">Završeni termini</h2>
                 <HistoryList history={history} />
               </>
             )}

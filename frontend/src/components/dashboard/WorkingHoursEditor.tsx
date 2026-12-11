@@ -67,7 +67,7 @@ export default function WorkingHoursEditor() {
 
   return (
     <section aria-labelledby="working-hours-heading">
-      <h2 id="working-hours-heading" className="m-0! text-4xl! leading-none! font-semibold! tracking-tight! text-white">Radna sedmica</h2>
+      <h2 id="working-hours-heading" className="m-0! text-3xl! leading-[1.05]! font-semibold! tracking-tight! text-white sm:text-4xl!">Radna sedmica</h2>
       <p className="mt-3 max-w-md text-sm text-white/60">Vaše redovno radno vrijeme. Klijenti mogu rezervisati samo unutar njega.</p>
 
       {saved === null ? (

@@ -29,7 +29,7 @@ export default function BarbersSection() {
         <section
             id="nas-tim"
             aria-labelledby="barbers-heading"
-            className="relative scroll-mt-24 overflow-hidden bg-[#041426] pt-12 pb-8 sm:pt-16 sm:pb-4"
+            className="relative scroll-mt-24 overflow-hidden bg-[#041426] pt-10 pb-4 sm:pt-16"
         >
             <div
                 aria-hidden="true"
@@ -37,13 +37,13 @@ export default function BarbersSection() {
             />
 
             <div data-reveal className="relative mx-auto max-w-7xl px-6 lg:px-8">
-                <div className="mx-auto mb-12 max-w-2xl text-center sm:mb-16">
+                <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-16">
                     <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300 sm:text-sm">
                         Naš tim
                     </p>
                     <h2
                         id="barbers-heading"
-                        className="mt-5 text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
+                        className="mt-3! text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
                     >
                         Upoznaj naše barbere.
                     </h2>
@@ -52,11 +52,12 @@ export default function BarbersSection() {
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+                {/* Phones: a swipeable row with the next card peeking in. Larger screens: a grid. */}
+                <div className="no-scrollbar -mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:gap-8">
                     {barbers.map((barber, index) => (
                         <article
                             key={barber.name}
-                            className="group relative isolate overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.2)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-300/30"
+                            className="group relative isolate w-[78%] max-w-80 shrink-0 snap-center overflow-hidden rounded-2xl sm:w-auto sm:max-w-none border border-white/10 bg-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.2)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-300/30"
                         >
                             <div className="aspect-4/5 overflow-hidden bg-[#071c33]">
                                 {barber.image ? (

@@ -155,12 +155,12 @@ export default function Profile() {
           >
             {initials}
           </span>
-          <h1 className="mt-5 text-4xl leading-tight text-white sm:text-5xl">
+          <h1 className="mt-5 text-4xl leading-tight break-words text-balance text-white sm:text-5xl">
             <span className="sr-only">Moj profil: </span>
             {session.user.name}
           </h1>
           <div className="mt-3 flex flex-col items-center gap-x-5 gap-y-1 text-sm text-white/55 sm:flex-row">
-            <span className="break-all">{session.user.email}</span>
+            <span className="max-w-full [overflow-wrap:anywhere]">{session.user.email}</span>
             <span aria-hidden="true" className="hidden size-1 rounded-full bg-white/25 sm:block" />
             <span>{formatPhone(session.user.phone)}</span>
           </div>
@@ -400,21 +400,27 @@ function BookingList({ bookings, past = false, ...cancelProps }: CancelProps & {
                 <span className="my-0.5 font-numeral text-xl font-bold leading-tight text-white tabular-nums">{dayFormat.format(startsAt).replace(".", "")}</span>
                 <span className="text-[11px] text-white/50">{monthFormat.format(startsAt).replace(".", "")}</span>
               </span>
+              {/* On phones the status sits under the details, so the service name keeps the full width. */}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-white">{booking.service}</p>
+                <p className="font-medium break-words text-white">{booking.service}</p>
                 <p className="mt-0.5 text-sm text-white/55">
                   <span className="sr-only">{longDateFormat.format(startsAt)}, </span>
                   {timeFormat.format(startsAt)}, {booking.barber}
                 </p>
+                <div className="mt-1.5 sm:hidden">
+                  {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge booking={booking} />}
+                </div>
               </div>
-              {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge booking={booking} />}
+              <div className="hidden shrink-0 sm:block">
+                {past ? <span className="text-xs text-white/40">Završeno</span> : <StatusBadge booking={booking} />}
+              </div>
             </div>
             {booking.status === "CANCELLED" && booking.cancelledBy === "BARBER" && (
-              <p className="mt-2 border-t border-white/8 pt-2 pl-18 text-sm text-white/65">
+              <p className="mt-2 border-t border-white/8 pt-2 text-sm text-white/65 sm:pl-18">
                 {booking.barber} je otkazao ovaj termin{booking.cancellationReason ? `: „${booking.cancellationReason}”` : "."}
               </p>
             )}
-            {!past && <CancelControl booking={booking} {...cancelProps} className="mt-2 border-t border-white/8 pt-1 pl-18" />}
+            {!past && <CancelControl booking={booking} {...cancelProps} className="mt-2 border-t border-white/8 pt-1 sm:pl-18" />}
           </li>
         );
       })}

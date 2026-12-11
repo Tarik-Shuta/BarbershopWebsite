@@ -16,12 +16,24 @@ function ArrowIcon() {
     );
 }
 
+/** Card label with the arrow beside it, so the address and email get the card's full width. */
+function CardLabel({ children }: { children: string }) {
+    return (
+        <span className="flex items-center justify-between gap-4 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
+            {children}
+            <span className="shrink-0 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none">
+                <ArrowIcon />
+            </span>
+        </span>
+    );
+}
+
 export default function ContactSection() {
     return (
         <section
             id="kontakt"
             aria-labelledby="contact-heading"
-            className="relative scroll-mt-24 overflow-hidden border-t border-white/5 bg-[#041426] py-20 sm:py-24"
+            className="relative scroll-mt-24 overflow-hidden border-t border-white/5 bg-[#041426] py-14 sm:py-24"
         >
             <div
                 aria-hidden="true"
@@ -40,7 +52,7 @@ export default function ContactSection() {
                         </p>
                         <h2
                             id="contact-heading"
-                            className="mt-5 max-w-xl text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
+                            className="mx-auto mt-3! max-w-xl text-4xl leading-tight lg:mx-0 font-bold tracking-[-0.035em] text-white sm:text-5xl"
                         >
                             Vrijeme je za novi stil.
                         </h2>
@@ -53,36 +65,28 @@ export default function ContactSection() {
                                 href={directionsUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="group rounded-2xl border border-white/10 bg-white/[0.035] p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-white/[0.06]"
+                                className="group rounded-2xl border border-white/10 bg-white/[0.035] p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-white/[0.06]"
                             >
-                                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Adresa</span>
-                                <span className="mt-3 flex items-end justify-between gap-4 text-base font-medium leading-6 text-white">
-                                    {address}
-                                    <span className="mb-1 shrink-0 text-cyan-300 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none">
-                                        <ArrowIcon />
-                                    </span>
-                                </span>
+                                <CardLabel>Adresa</CardLabel>
+                                <span className="mt-3 block text-base font-medium leading-6 text-white">{address}</span>
                             </a>
 
                             <a
                                 href="mailto:urbanbarbershop@gmail.com"
-                                className="group rounded-2xl border border-white/10 bg-white/[0.035] p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-white/[0.06]"
+                                className="group rounded-2xl border border-white/10 bg-white/[0.035] p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-white/[0.06]"
                             >
-                                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Email</span>
-                                <span className="mt-3 flex items-end justify-between gap-4 break-all text-sm font-medium leading-6 text-white sm:text-base lg:text-sm xl:text-base">
+                                <CardLabel>Email</CardLabel>
+                                <span className="mt-3 block text-[15px] font-medium leading-6 text-white [overflow-wrap:anywhere] sm:text-base lg:text-sm xl:text-base">
                                     urbanbarbershop@gmail.com
-                                    <span className="mb-1 shrink-0 text-cyan-300 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none">
-                                        <ArrowIcon />
-                                    </span>
                                 </span>
                             </a>
                         </div>
                     </div>
 
                     <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035] shadow-[0_30px_90px_rgba(0,0,0,0.25)]">
-                        <div className="flex items-center justify-between border-b border-white/10 px-5 py-5 sm:px-7">
+                        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-5 text-left sm:px-7">
                             <div>
-                                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white">Direktna rezervacija</p>
+                                <p className="text-sm font-semibold uppercase tracking-[0.16em] text-white sm:tracking-[0.2em]">Direktna rezervacija</p>
                                 <p className="mt-1 text-sm text-white/40">Pozovi barbera po izboru</p>
                             </div>
                             <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_18px_rgba(103,232,249,0.7)]" />
@@ -94,7 +98,7 @@ export default function ContactSection() {
                                     <a
                                         href={barber.href}
                                         aria-label={`Pozovi barbera ${barber.name} na ${barber.phone}`}
-                                        className="group flex items-center gap-4 py-6 sm:gap-6"
+                                        className="group flex items-center gap-4 py-5 text-left sm:gap-6 sm:py-6"
                                     >
                                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] text-xs font-semibold text-cyan-300">
                                             0{index + 1}

@@ -22,7 +22,7 @@ function App() {
             <Route path="account" element={<Account />} />
             <Route path="profile" element={<Profile />} />
             <Route path="barber" element={<BarberDashboard />} />
-            <Route path="*" element={<main className="flex min-h-screen items-center justify-center bg-[#071c33] px-5 pt-20 text-center text-white">
+            <Route path="*" element={<section className="flex min-h-[calc(100svh-5rem)] items-center justify-center bg-[#071c33] px-5 py-16 text-center text-white">
                 <div>
                     <p className="text-sm font-semibold tracking-[0.3em] text-cyan-300">404</p>
                     <h1 className="mt-3 text-3xl font-semibold">Stranica nije pronađena</h1>
@@ -31,7 +31,7 @@ function App() {
                         Nazad na početnu
                     </Link>
                 </div>
-            </main>} />
+            </section>} />
 
             </Route>
             </Routes>

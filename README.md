@@ -150,8 +150,23 @@ Leave `VITE_API_URL` empty: the Vite dev server proxies `/api` to `http://localh
 
 ```bash
 cd backend  && npm test                    # slots, working hours, demo data, validation
-cd frontend && npm test && npm run lint    # shop-time date helpers, phone validation
+cd frontend && npm test && npm run lint    # Vitest: booking page, barber dashboard, date and phone helpers
 ```
+
+The frontend's component tests (Vitest and React Testing Library) render the booking page and the barber dashboard against a mocked API, with the clock fixed and the browser set to New York time. They cover slot availability, time off, closed Sundays, a slot taken in the meantime, accepting and declining requests, new-request alerts and cancellations.
+
+The end-to-end tests (Playwright) run the real backend and frontend against a throwaway Postgres database and follow one appointment through the app: a visitor registers and requests a slot, another customer sees it taken, the barber accepts it, then cancels it with a reason the customer reads on their profile.
+
+```bash
+cd frontend
+npm run e2e:db                  # local Postgres on port 54329 (Podman; Docker works with the same arguments)
+npx playwright install chromium # once
+npm run e2e                     # migrates, empties and seeds the e2e database, then starts both servers
+```
+
+The e2e setup never reads the database from `backend/.env`: it uses `E2E_DATABASE_URL` (default `postgresql://postgres:postgres@localhost:54329/urban_e2e`) and refuses any database that isn't local and named `*_e2e`.
+
+GitHub Actions runs all of this on every push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Deployment
 

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { addDays, dateInput, daysBetween, dayChip, firstOpenDay, longDate, dateRange, localDateTime, localMidnight, nextDate, weekdayOf } from "./dates.ts";
 
 // Run in a different browser time zone to prove results follow shop time, not local time.

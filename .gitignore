@@ -28,3 +28,8 @@ CLAUDE.md
 .env.local
 .env
 !.env.example
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/

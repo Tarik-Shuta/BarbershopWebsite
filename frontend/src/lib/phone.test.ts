@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { formatPhone, isValidPhone } from "./phone.ts";
 
 test("isValidPhone accepts real numbers and rejects spam", () => {

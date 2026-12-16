@@ -1,126 +1,62 @@
+import { barberPhotos } from "./barberPhotos.ts";
+import SectionIntro from "./home/SectionIntro.tsx";
+import { DIRECTIONS_URL, SHOP_ADDRESS } from "./home/shop.ts";
+import { delay, sectionShell } from "./home/styles.ts";
+
 const barbers = [
     { name: "Harun", phone: "060 346 4465", href: "tel:+387603464465" },
     { name: "Kenan", phone: "062 072 671", href: "tel:+38762072671" },
     { name: "Ajdin", phone: "061 465 931", href: "tel:+38761465931" },
 ];
 
-const address = "Emira Bogunića Čarlija 27";
-const directionsUrl =
-    "https://www.google.com/maps/dir/?api=1&destination=43.83145874040907,18.30542709242597";
+const EMAIL = "urbanbarbershop@gmail.com";
 
-function ArrowIcon() {
-    return (
-        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-            <path d="M4 10h12M11 5l5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-    );
-}
-
-/** Card label with the arrow beside it, so the address and email get the card's full width. */
-function CardLabel({ children }: { children: string }) {
-    return (
-        <span className="flex items-center justify-between gap-4 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
-            {children}
-            <span className="shrink-0 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none">
-                <ArrowIcon />
-            </span>
-        </span>
-    );
-}
+const textLink =
+    "text-white underline decoration-white/30 decoration-1 underline-offset-4 transition-colors duration-200 hover:decoration-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300";
 
 export default function ContactSection() {
     return (
-        <section
-            id="kontakt"
-            aria-labelledby="contact-heading"
-            className="relative scroll-mt-24 overflow-hidden border-t border-white/5 bg-[#041426] py-14 sm:py-24"
-        >
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-40 top-0 h-96 w-96 rounded-full bg-cyan-400/[0.06] blur-[110px]"
-            />
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-48 -left-32 h-96 w-96 rounded-full bg-cyan-400/[0.04] blur-[110px]"
-            />
+        <section id="kontakt" aria-labelledby="contact-heading" className="relative scroll-mt-24 py-14 sm:py-16 lg:py-20">
+            <div className={`${sectionShell} grid gap-10 lg:grid-cols-12 lg:gap-16`}>
+                <SectionIntro eyebrow="Kontakt" title="Vrijeme je za novi stil." headingId="contact-heading" className="lg:col-span-5">
+                    <p>Odaberite svog barbera i rezervišite termin direktnim pozivom.</p>
+                    <p className="mt-5!">
+                        Za ostale upite, pišite nam na{" "}
+                        <a href={`mailto:${EMAIL}`} className={`${textLink} [overflow-wrap:anywhere]`}>{EMAIL}</a>
+                        {" "}ili nas posjetite u salonu,{" "}
+                        <a href={DIRECTIONS_URL} target="_blank" rel="noreferrer" className={textLink}>{SHOP_ADDRESS}</a>.
+                    </p>
+                </SectionIntro>
 
-            <div data-reveal className="relative mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
-                <div className="grid gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:items-center lg:gap-20">
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300 sm:text-sm">
-                            Kontakt
-                        </p>
-                        <h2
-                            id="contact-heading"
-                            className="mx-auto mt-3! max-w-xl text-4xl leading-tight lg:mx-0 font-bold tracking-[-0.035em] text-white sm:text-5xl"
-                        >
-                            Vrijeme je za novi stil.
-                        </h2>
-                        <p className="mt-5 max-w-xl text-base leading-8 text-white/60 sm:text-lg">
-                            Odaberi svog barbera i rezerviši termin direktnim pozivom. Za ostale upite, piši nam ili nas posjeti u salonu.
-                        </p>
-
-                        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                            <a
-                                href={directionsUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="group rounded-2xl border border-white/10 bg-white/[0.035] p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-white/[0.06]"
-                            >
-                                <CardLabel>Adresa</CardLabel>
-                                <span className="mt-3 block text-base font-medium leading-6 text-white">{address}</span>
-                            </a>
-
-                            <a
-                                href="mailto:urbanbarbershop@gmail.com"
-                                className="group rounded-2xl border border-white/10 bg-white/[0.035] p-5 text-left transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-300/30 hover:bg-white/[0.06]"
-                            >
-                                <CardLabel>Email</CardLabel>
-                                <span className="mt-3 block text-[15px] font-medium leading-6 text-white [overflow-wrap:anywhere] sm:text-base lg:text-sm xl:text-base">
-                                    urbanbarbershop@gmail.com
-                                </span>
-                            </a>
-                        </div>
-                    </div>
-
-                    <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035] shadow-[0_30px_90px_rgba(0,0,0,0.25)]">
-                        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-5 text-left sm:px-7">
-                            <div>
-                                <p className="text-sm font-semibold uppercase tracking-[0.16em] text-white sm:tracking-[0.2em]">Direktna rezervacija</p>
-                                <p className="mt-1 text-sm text-white/40">Pozovi barbera po izboru</p>
-                            </div>
-                            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_18px_rgba(103,232,249,0.7)]" />
-                        </div>
-
-                        <ul className="divide-y divide-white/[0.07] px-5 sm:px-7">
-                            {barbers.map((barber, index) => (
-                                <li key={barber.name}>
-                                    <a
-                                        href={barber.href}
-                                        aria-label={`Pozovi barbera ${barber.name} na ${barber.phone}`}
-                                        className="group flex items-center gap-4 py-5 text-left sm:gap-6 sm:py-6"
-                                    >
-                                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] text-xs font-semibold text-cyan-300">
-                                            0{index + 1}
-                                        </span>
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block text-lg font-semibold text-white transition-colors duration-200 group-hover:text-cyan-100">
-                                                {barber.name}
-                                            </span>
-                                            <span className="mt-1 block text-sm text-white/40">Barber</span>
-                                        </span>
-                                        <span className="text-right">
-                                            <span className="block text-sm font-semibold text-cyan-300 sm:text-base">{barber.phone}</span>
-                                            <span className="mt-1 hidden items-center justify-end gap-1 text-xs text-white/35 transition-colors duration-200 group-hover:text-white/60 sm:flex">
-                                                Pozovi <ArrowIcon />
-                                            </span>
-                                        </span>
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </div>
+                {/* The numbers are what people come here for, so they get the size. */}
+                <ul data-reveal style={delay(90)} className="divide-y divide-white/10 border-y border-white/10 lg:col-span-7">
+                    {barbers.map((barber) => {
+                        const photo = barberPhotos[barber.name];
+                        return (
+                            <li key={barber.name}>
+                                <a
+                                    href={barber.href}
+                                    aria-label={`Pozovi barbera ${barber.name} na ${barber.phone}`}
+                                    className="group flex items-center gap-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300 sm:gap-6"
+                                >
+                                    {photo && (
+                                        <img
+                                            src={photo.src}
+                                            alt=""
+                                            loading="lazy"
+                                            decoding="async"
+                                            className={`h-18 w-15 shrink-0 rounded-lg object-cover sm:h-20 sm:w-16 ${photo.position}`}
+                                        />
+                                    )}
+                                    <span className="min-w-0 flex-1 text-lg text-white/75">{barber.name}</span>
+                                    <span className="shrink-0 text-xl font-semibold tracking-tight whitespace-nowrap text-white tabular-nums transition-colors duration-200 group-hover:text-cyan-300 group-active:text-cyan-300 sm:text-2xl">
+                                        {barber.phone}
+                                    </span>
+                                </a>
+                            </li>
+                        );
+                    })}
+                </ul>
             </div>
         </section>
     );

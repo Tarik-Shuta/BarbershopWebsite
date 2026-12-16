@@ -72,7 +72,7 @@ timeOffRouter.post("/", async (request, response) => {
   if (result.kind === "conflicts") {
     const count = result.conflicts;
     response.status(409).json({
-      error: `U ovom periodu ${count === 1 ? "imate 1 termin" : `imate ${count} termina`}. Otkažite ih ili odbijte prije blokiranja.`,
+      error: `U ovom periodu imate ${count} ${count % 10 === 1 && count % 100 !== 11 ? "termin" : "termina"}. Otkažite ih ili odbijte prije blokiranja.`,
     });
     return;
   }

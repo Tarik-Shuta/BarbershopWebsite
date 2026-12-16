@@ -10,6 +10,10 @@
   --color-panel: #0a2138;
   --color-rule: #16324f;
   --color-brass: #e8b04b;
+
+  /* Strong curves for entrances and on-screen movement (Tailwind: ease-out-strong, ease-in-out-strong). */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 /* Time the barber blocked off: diagonal hatching, like a struck-out page in an appointment book. */
@@ -102,12 +106,34 @@ p {
   margin: 0;
 }
 
+/* Scroll reveal (observer in Layout). Stagger siblings with style={{ "--delay": "90ms" }}. */
 [data-reveal].reveal-ready {
   opacity: 0;
-  transform: translateY(2rem);
+  transform: translateY(1.25rem);
   transition:
-    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 700ms var(--ease-out-strong),
+    transform 700ms var(--ease-out-strong),
+    clip-path 1100ms var(--ease-out-strong);
+  transition-delay: var(--delay, 0ms);
+}
+
+/* A framed photo opens from a slightly inset window instead of rising. */
+[data-reveal="frame"].reveal-ready {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(6% 4% round 1.5rem);
+}
+[data-reveal="frame"].reveal-ready.is-visible {
+  clip-path: inset(0 round 1.5rem);
+}
+[data-reveal="frame"] .frame-media {
+  transition: transform 1400ms var(--ease-out-strong);
+}
+[data-reveal="frame"].reveal-ready .frame-media {
+  transform: scale(1.08);
+}
+[data-reveal="frame"].reveal-ready.is-visible .frame-media {
+  transform: none;
 }
 
 [data-reveal].reveal-ready.is-visible {
@@ -115,38 +141,6 @@ p {
   transform: translateY(0);
 }
 
-@keyframes floatBubbleOne {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-    }
-
-    50% {
-      transform: translate3d(35px, -20px, 0) rotate(8deg) scale(1.05);
-    }
-}
-
-@keyframes floatBubbleTwo {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) rotate(0deg);
-    }
-
-    50% {
-      transform: translate3d(-28px, 22px, 0) rotate(-10deg);
-    }
-}
-
-@keyframes floatBubbleThree {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-
-    50% {
-      transform: translate3d(18px, -25px, 0) scale(1.08);
-    }
-}
 /* Backend wake-up / loading UI */
 .barber-pole {
   background: repeating-linear-gradient(
@@ -210,14 +204,16 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-reveal].reveal-ready,
-  [data-reveal].reveal-ready.is-visible {
-    opacity: 1;
+  /* Reduced motion keeps the fade, drops the travel. */
+  [data-reveal].reveal-ready {
     transform: none;
-    transition: none;
+    clip-path: none;
+    transition: opacity 400ms ease;
+  }
+  [data-reveal].reveal-ready .frame-media {
+    transform: none;
   }
 
-  [class*="animate-[floatBubble"],
   .barber-pole,
   .server-wake-bar,
   .server-wake-enter,
@@ -317,5 +313,49 @@ p {
   }
   .btn-sheen::after {
     display: none;
+  }
+}
+
+/* Home hero entrance: plays once per visit, CSS so it stays on the compositor while the page loads. */
+.hero-media {
+  animation: heroMedia 1400ms var(--ease-out-strong) both;
+}
+@keyframes heroMedia {
+  from { opacity: 0; transform: scale(1.06); }
+  to { opacity: 1; transform: none; }
+}
+
+.hero-rise {
+  animation: heroRise 700ms var(--ease-out-strong) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes heroRise {
+  from { opacity: 0; transform: translateY(var(--rise, 12px)); }
+  to { opacity: 1; transform: none; }
+}
+
+.hero-fade {
+  animation: heroFade 600ms ease-out both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes heroFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Content that arrives from the network (price list) fades in as one block. */
+.data-in {
+  animation: heroFade 300ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-media,
+  .hero-rise {
+    animation-name: heroFade;
+    animation-duration: 400ms;
+    animation-delay: 0ms;
+  }
+  .hero-fade {
+    animation-delay: 0ms;
   }
 }

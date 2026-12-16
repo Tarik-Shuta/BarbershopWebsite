@@ -172,3 +172,17 @@ test("the barber can cancel a confirmed booking with a reason for the client", a
 
   await waitFor(() => expect(api.callsTo("PATCH /bookings/booking-1/cancel")[0]?.body).toEqual({ reason: "Bolest" }));
 });
+
+test("a failed logout keeps the barber on the dashboard with a message, and a retry logs out", async () => {
+  const user = userEvent.setup();
+  let status = 500;
+  dashboardApi({ queue: [] }, { "POST /auth/logout": () => ({ status }) });
+  renderDashboard();
+
+  await user.click(await screen.findByRole("button", { name: "Odjava" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Odjava nije uspjela, još ste prijavljeni.");
+
+  status = 200;
+  await user.click(screen.getByRole("button", { name: "Odjava" }));
+  expect(await screen.findByText("Stranica za prijavu")).toBeInTheDocument();
+});

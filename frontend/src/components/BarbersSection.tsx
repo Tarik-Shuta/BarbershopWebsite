@@ -1,71 +1,48 @@
 import { barberPhotos } from "./barberPhotos.ts"
+import SectionIntro from "./home/SectionIntro.tsx"
+import { delay, sectionShell } from "./home/styles.ts"
 
 const barbers = [
-    {
-        name: "Harun",
-        role: "Barber",
-        description: "Vlasnik",
-        image: barberPhotos.Harun?.src,
-        imagePosition: barberPhotos.Harun?.position,
-    },
-    {
-        name: "Kenan",
-        role: "Barber",
-        description: "",
-        image: barberPhotos.Kenan?.src,
-        imagePosition: barberPhotos.Kenan?.position,
-    },
-    {
-        name: "Ajdin",
-        role: "Barber",
-        description: "",
-        image: barberPhotos.Ajdin?.src,
-        imagePosition: barberPhotos.Ajdin?.position,
-    },
-];
+    { name: "Harun", role: "Barber", description: "Vlasnik" },
+    { name: "Kenan", role: "Barber", description: "" },
+    { name: "Ajdin", role: "Barber", description: "" },
+].map((barber) => ({
+    ...barber,
+    image: barberPhotos[barber.name]?.src,
+    imagePosition: barberPhotos[barber.name]?.position,
+}))
+
+// Shrinking gaps read as a wave rather than a metronome.
+const cardDelays = [0, 90, 150]
 
 export default function BarbersSection() {
     return (
-        <section
-            id="nas-tim"
-            aria-labelledby="barbers-heading"
-            className="relative scroll-mt-24 overflow-hidden bg-[#041426] pt-10 pb-4 sm:pt-16"
-        >
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-36 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-cyan-400/5 blur-[100px]"
-            />
-
-            <div data-reveal className="relative mx-auto max-w-7xl px-6 lg:px-8">
-                <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-16">
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300 sm:text-sm">
-                        Naš tim
-                    </p>
-                    <h2
-                        id="barbers-heading"
-                        className="mt-3! text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
-                    >
-                        Upoznaj naše barbere.
-                    </h2>
-                    <p className="mx-auto mt-5 max-w-2xl text-center text-base leading-8 text-balance text-white/60 sm:text-lg">
-                        Tri barbera, jedan cilj - da pronađeš stil koji ti najbolje odgovara.
+        <section id="nas-tim" aria-labelledby="barbers-heading" className="relative scroll-mt-24 border-t border-white/[0.06] py-14 sm:py-16 lg:py-20">
+            <div className={`${sectionShell} xl:grid xl:grid-cols-12 xl:gap-12`}>
+                <div className="mb-8 flex flex-col gap-4 sm:mb-10 xl:col-span-4 xl:mb-0">
+                    <SectionIntro eyebrow="Naš tim" title="Upoznajte naše barbere." headingId="barbers-heading" />
+                    <p data-reveal style={delay(90)} className="max-w-sm text-base leading-7 text-pretty text-white/65">
+                        Tri barbera, jedan cilj - da pronađete stil koji vam najbolje odgovara.
                     </p>
                 </div>
 
                 {/* Phones: a swipeable row with the next card peeking in. Larger screens: a grid. */}
-                <div className="no-scrollbar -mx-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:gap-8">
+                <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 xl:col-span-8">
                     {barbers.map((barber, index) => (
                         <article
                             key={barber.name}
-                            className="group relative isolate w-[78%] max-w-80 shrink-0 snap-center overflow-hidden rounded-2xl sm:w-auto sm:max-w-none border border-white/10 bg-white/5 shadow-[0_20px_60px_rgba(0,0,0,0.2)] transition-all duration-300 hover:-translate-y-1 hover:border-cyan-300/30"
+                            data-reveal
+                            style={delay(cardDelays[index] ?? 0)}
+                            className="group relative isolate w-[70%] max-w-72 shrink-0 snap-center overflow-hidden rounded-2xl border border-white/10 bg-[#071c33] sm:w-auto sm:max-w-none"
                         >
-                            <div className="aspect-4/5 overflow-hidden bg-[#071c33]">
+                            <div className="aspect-4/5 overflow-hidden">
                                 {barber.image ? (
                                     <img
                                         src={barber.image}
                                         alt={`${barber.name}, barber u Urban Barbershopu`}
                                         loading="lazy"
-                                        className={`h-full w-full object-cover ${barber.imagePosition} transition-transform duration-500 group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
+                                        decoding="async"
+                                        className={`h-full w-full object-cover ${barber.imagePosition} transition-transform duration-700 ease-out-strong group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100`}
                                     />
                                 ) : (
                                     <div
@@ -80,23 +57,15 @@ export default function BarbersSection() {
                                 )}
                             </div>
 
-                            <div
-                                aria-hidden="true"
-                                className="absolute inset-0 bg-linear-to-t from-[#041426] via-[#041426]/45 to-transparent"
-                            />
+                            <div aria-hidden="true" className="absolute inset-0 bg-linear-to-t from-[#041426] via-[#041426]/30 to-transparent" />
 
-                            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-7">
-                                <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
-                                    {barber.role} <span className="text-white/40">· 0{index + 1}</span>
-                                </p>
-                                <h3 className="text-2xl leading-tight font-semibold tracking-tight text-white sm:text-3xl">
+                            <div className="absolute inset-x-0 bottom-0 p-5">
+                                <h3 className="text-2xl leading-none font-semibold tracking-[-0.03em] text-white">
                                     {barber.name}
                                 </h3>
-                                <p className="mt-2 text-sm text-white/65">
-                                    {barber.description}
+                                <p className="mt-1.5! text-sm text-white/75">
+                                    {barber.description || barber.role}
                                 </p>
-                                <div className="mt-5 h-px w-10 bg-cyan-400/70 transition-all duration-300 group-hover:w-16" />
                             </div>
                         </article>
                     ))}

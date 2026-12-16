@@ -15,7 +15,8 @@ const navItems = [
 ]
 
 const SECTION_SCROLL_OFFSET = 0
-const SECTION_ACTIVATION_LINE = 104
+// Just below where links land a section: scroll-mt-24 is 108px at the 18px desktop root font size.
+const SECTION_ACTIVATION_LINE = 112
 
 function scrollToSectionWithOffset(id: string) {
     const section = document.getElementById(id)
@@ -28,6 +29,7 @@ function scrollToSectionWithOffset(id: string) {
 export default function Layout() {
     const [menuOpen, setMenuOpen] = useState(false)
     const [activeSection, setActiveSection] = useState('')
+    const [logoutFailed, setLogoutFailed] = useState(false)
     const session = useSession()
     const backend = useBackendStatus()
     const pendingSectionId = useRef<string | null>(null)
@@ -44,6 +46,13 @@ export default function Layout() {
 
         pendingSectionId.current = id
         navigate('/')
+    }
+
+    const handleLogout = async () => {
+        setMenuOpen(false)
+        setLogoutFailed(false)
+        if (await logout()) navigate('/')
+        else setLogoutFailed(true)
     }
 
     useEffect(() => {
@@ -83,10 +92,13 @@ export default function Layout() {
         const updateActiveSection = () => {
             cancelAnimationFrame(activeFrame)
             activeFrame = requestAnimationFrame(() => {
+                // On tall screens the page ends before the last section reaches the line, so the bottom counts too.
+                const atPageEnd = window.scrollY > 0
+                    && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
                 const sections = navItems
                     .map(({ id }) => document.getElementById(id))
                     .filter((section): section is HTMLElement => section !== null)
-                    .filter((section) => section.getBoundingClientRect().top <= SECTION_ACTIVATION_LINE)
+                    .filter((section) => atPageEnd || section.getBoundingClientRect().top <= SECTION_ACTIVATION_LINE)
                 const currentSection = sections[sections.length - 1]
 
                 setActiveSection(currentSection?.id ?? '')
@@ -201,7 +213,7 @@ export default function Layout() {
                 group-hover:scale-[1.03]"/>
                     </Link>
 
-                    <div className="hidden items-center gap-10 md:flex">
+                    <div className="hidden items-center gap-5 lg:flex xl:gap-10">
                         {navItems.map((item) => (
                             <a
                                 key={item.id}
@@ -240,7 +252,7 @@ export default function Layout() {
                         ))}
                     </div>
 
-                    <div className="hidden items-center gap-4 justify-self-end md:flex">
+                    <div className="hidden items-center gap-3 justify-self-end lg:flex xl:gap-4">
                     <Link
                         to="/book"
                         className="
@@ -248,15 +260,15 @@ export default function Layout() {
             overflow-hidden rounded-full
             border border-cyan-300/20
             bg-cyan-400
-            px-6 py-3
-            text-sm font-semibold
+            px-5 py-2.5
+            text-sm font-semibold whitespace-nowrap
             text-[#071c33]
             shadow-[0_8px_30px_rgba(34,211,238,0.15)]
             transition-all duration-300
             hover:-translate-y-0.5
             hover:bg-cyan-300
             hover:shadow-[0_10px_35px_rgba(34,211,238,0.25)]
-            md:inline-flex
+            lg:inline-flex
         ">
         <span className="relative z-10 flex items-center gap-2">
             Zakaži termin
@@ -276,7 +288,7 @@ export default function Layout() {
                             <Link to={session.user.role === 'BARBER' ? '/barber' : '/profile'} className="text-sm text-white/75 hover:text-white">
                                 {session.user.role === 'BARBER' ? 'Dashboard' : 'Profil'}
                             </Link>
-                            <button onClick={() => { void logout().finally(() => navigate('/')) }} className="text-sm text-white/50 hover:text-white">Odjava</button>
+                            <button onClick={() => { void handleLogout() }} className="text-sm text-white/50 hover:text-white">Odjava</button>
                         </> : <Link to="/account" className="text-sm text-white/75 hover:text-white">Prijava</Link>}
                     </div>
 
@@ -293,7 +305,7 @@ export default function Layout() {
             text-white
             transition-colors duration-300
             hover:bg-white/10
-            md:hidden
+            lg:hidden
         "
                         aria-label="Menu"
                         aria-expanded={menuOpen}
@@ -326,14 +338,15 @@ export default function Layout() {
                     </button>
                 </nav>
 
-                {/* Mobile menu */}
+                {/* Mobile menu: inert while closed, so Tab skips its hidden links. */}
                 <div
+                    inert={!menuOpen}
                     className={`
                         border-t border-white/10
                         bg-[#071c33]/95
                         backdrop-blur-xl
                         transition-all duration-300
-                        md:hidden
+                        lg:hidden
                         ${
                         menuOpen
                             // Up to the viewport below the 5rem header; scrolls on short screens.
@@ -394,7 +407,7 @@ export default function Layout() {
                                 </Link>
                                 <button
                                     type="button"
-                                    onClick={() => { void logout().finally(() => { setMenuOpen(false); navigate('/') }) }}
+                                    onClick={() => { void handleLogout() }}
                                     className="min-h-11 rounded-full border border-white/15 px-5 text-sm text-white/70 hover:border-white/30 hover:text-white"
                                 >
                                     Odjava
@@ -410,6 +423,9 @@ export default function Layout() {
             </header>
 
             <main className="pt-20">
+                {logoutFailed && session.user && <div className="sticky top-20 z-40 bg-[#0b2a48] px-5 py-2 text-center text-sm text-white/75" role="alert">
+                    Odjava nije uspjela, još ste prijavljeni. <button type="button" className="text-cyan-300 underline" onClick={() => { void handleLogout() }}>Pokušajte ponovo</button>
+                </div>}
                 {session.error && backend.status === 'ready' && <div className="bg-[#0b2a48] px-5 py-2 text-center text-sm text-white/75" role="status">
                     Nije moguće provjeriti prijavu. <button className="text-cyan-300 underline" onClick={() => { void refreshSession() }}>Pokušajte ponovo</button>
                 </div>}

@@ -3,12 +3,12 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { clearAuthCookie, createToken, hashPassword, optionalAuth, setAuthCookie, verifyPassword, type AuthenticatedUser } from "../lib/auth.js";
 import { DEMO_CUSTOMER, demoBarberName, isDemoMode, noteDemoActivity, refreshDemoDataIfStale } from "../lib/demo.js";
-import { limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
+import { limitDemoLogins, limitLoginAttempts, limitRegistrationAttempts } from "../lib/loginRateLimit.js";
 import { phoneSchema, validationMessage } from "../lib/phone.js";
 import { prisma } from "../lib/prisma.js";
 
 const credentialsSchema = z.object({
-  email: z.email().trim().toLowerCase(),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(6).max(128),
 });
 
@@ -91,7 +91,7 @@ authRouter.get("/demo", (_request, response) => {
 });
 
 /** One-click sign-in as the demo customer or the demo barber; see lib/demo.ts. */
-authRouter.post("/demo", limitLoginAttempts, async (request, response) => {
+authRouter.post("/demo", limitDemoLogins, async (request, response) => {
   if (!isDemoMode()) {
     response.status(404).json({ error: "Ruta nije pronađena" });
     return;

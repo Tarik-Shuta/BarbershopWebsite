@@ -172,7 +172,7 @@ bookingsRouter.post("/", requireAuth, async (request, response) => {
   }
 
   if (result.kind === "limit") {
-    response.status(409).json({ error: `Možete imati najviše ${MAX_ACTIVE_BOOKINGS_PER_USER} aktivne rezervacije. Otkažite neki od njih na svom profilu ili sačekajte da prođe.` });
+    response.status(409).json({ error: `Možete imati najviše ${MAX_ACTIVE_BOOKINGS_PER_USER} aktivne rezervacije. Otkažite neku od njih na svom profilu ili sačekajte da prođe.` });
     return;
   }
   if (result.kind === "off") {

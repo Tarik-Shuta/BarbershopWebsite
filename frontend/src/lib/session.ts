@@ -166,11 +166,18 @@ export async function refreshSession() {
   }
 }
 
-export async function logout() {
+/**
+ * Resolves true once the server has cleared the auth cookie. Only the server can (it is
+ * HttpOnly), so on failure the session stays: the visitor is in fact still logged in.
+ */
+export async function logout(): Promise<boolean> {
   try {
-    await api("/auth/logout", { method: "POST" });
-  } finally {
-    clearSession();
+    const response = await api("/auth/logout", { method: "POST" });
+    if (!response.ok) return false;
+  } catch {
+    return false;
   }
+  clearSession();
+  return true;
 }
 

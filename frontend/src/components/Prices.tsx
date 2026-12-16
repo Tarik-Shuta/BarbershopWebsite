@@ -1,399 +1,122 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import haircut1 from "../assets/Haircut1.webp"
 import haircut2 from "../assets/Haircut2.webp"
 import haircut3 from "../assets/Haircut3.webp"
 import haircut4 from "../assets/Haircut4.webp"
 import { loadServices, type Service } from "../lib/services.ts";
+import SectionIntro from "./home/SectionIntro.tsx";
+import { arrowNudge, delay, primaryButton, sectionShell } from "./home/styles.ts";
 
-const haircutImages = [
-    {
-        image: haircut1,
-        label: "Fade",
-    },
-    {
-        image: haircut3,
-        label: "Classic",
-    },
-    {
-        image: haircut4,
-        label: "Modern",
-    },
-    {
+const haircutImages = [haircut1, haircut3, haircut4, haircut2];
 
-        image: haircut2,
-        label: "Urban",
-    },
-];
+const mosaicDelays = [60, 120, 160, 190];
 
-function HaircutCard({
-                         image,
-                         label,
-                         className = "",
-                     }: {
-    image: string;
-    label: string;
-    className?: string;
-}) {
+function HaircutCard({ image, className = "", index }: { image: string; className?: string; index: number }) {
     return (
         <figure
-            className={`
-                group relative isolate overflow-hidden rounded-2xl
-                border border-white/10 bg-[#071c33]
-                shadow-[0_20px_50px_rgba(0,0,0,0.25)]
-                transition-[border-color,box-shadow] duration-300 ease-out
-                hover:border-cyan-300/35
-                hover:shadow-[0_25px_70px_rgba(0,0,0,0.4)]
-                ${className}
-            `}
+            data-reveal
+            style={delay(mosaicDelays[index] ?? 0)}
+            className={`group relative isolate m-0 overflow-hidden rounded-2xl border border-white/10 bg-[#071c33] ${className}`}
         >
-            {/* IMAGE */}
             <img
                 src={image}
-                alt={`Primjer frizure - ${label}`}
+                alt="Primjer frizure iz Urban Barbershopa"
                 loading="lazy"
-                className="
-                    h-full w-full object-cover
-                    transition-transform duration-700 ease-out
-                    group-hover:scale-[1.08]
-                    group-hover:-translate-y-1
-                    motion-reduce:transform-none
-                    motion-reduce:transition-none
-                "
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-700 ease-out-strong group-hover:scale-[1.05] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
-
-            {/* DARK OVERLAY */}
-            <div
-                aria-hidden="true"
-                className="
-                    absolute inset-0
-                    bg-linear-to-t
-                    from-[#041426]/95
-                    via-[#041426]/15
-                    to-transparent
-                    opacity-70
-                    transition-opacity duration-300
-                    group-hover:opacity-90
-                "
-            />
-
-            {/* CYAN BOTTOM GLOW */}
-            <div
-                aria-hidden="true"
-                className="
-                    absolute -bottom-16 left-1/2
-                    h-32 w-3/4
-                    -translate-x-1/2
-                    rounded-full
-                    bg-cyan-400/0
-                    blur-3xl
-                    transition-all duration-500
-                    group-hover:-bottom-10
-                    group-hover:bg-cyan-400/15
-                "
-            />
-
-            {/* LIGHT SWEEP */}
-            <div
-                aria-hidden="true"
-                className="
-                    pointer-events-none
-                    absolute -top-1/2 left-0
-                    h-[200%] w-1/3
-                    translate-x-[-180%]
-                    rotate-15
-                    bg-linear-to-r
-                    from-transparent
-                    via-white/10
-                    to-transparent
-                    transition-transform
-                    duration-700
-                    ease-out
-                    group-hover:translate-x-[420%]
-                    motion-reduce:hidden
-                "
-            />
-
-            {/* SUBTLE INNER BORDER */}
-            <div
-                aria-hidden="true"
-                className="
-                    absolute inset-3
-                    rounded-xl
-                    border border-white/0
-                    transition-all duration-300
-                    group-hover:border-white/8
-                "
-            />
-
-
         </figure>
     );
 }
 
+type Status = "loading" | "ready" | "error";
+
 export default function Prices() {
     const [services, setServices] = useState<Service[]>([]);
+    const [status, setStatus] = useState<Status>("loading");
 
     useEffect(() => {
         let active = true;
-        void loadServices().then((items) => { if (active) setServices(items); }).catch(() => undefined);
+        void loadServices()
+            .then((items) => {
+                if (!active) return;
+                setServices(items);
+                setStatus("ready");
+            })
+            .catch(() => { if (active) setStatus("error"); });
         return () => { active = false; };
     }, []);
 
     return (
-        <section
-            id="usluge"
-            aria-labelledby="services-heading"
-            className="relative scroll-mt-24 overflow-hidden bg-[#041426] pt-12 pb-8 sm:pt-20 sm:pb-10"
-        >
-            {/* Background glow */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-1/2 h-[28rem] w-[28rem]
-                -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-400/[0.04] blur-[110px]"
-            />
+        <section id="usluge" aria-labelledby="services-heading" className="relative scroll-mt-24 border-t border-white/[0.06] py-14 sm:py-16 lg:py-20">
+            <div className={`${sectionShell} grid gap-10 lg:grid-cols-12 lg:gap-14`}>
+                <div className="lg:col-span-7">
+                    <SectionIntro eyebrow="Usluge" title="Stil u svakom detalju." headingId="services-heading">
+                        <p>Precizno šišanje, uređivanje brade i stil koji vam odgovara.</p>
+                    </SectionIntro>
 
-            <div data-reveal className="relative mx-auto max-w-[90rem] px-5 sm:px-6 lg:px-8">
-                {/* Heading */}
-                <div className="mx-auto mb-8 max-w-2xl text-center sm:mb-12">
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300 sm:text-sm">
-                        Usluge
-                    </p>
-
-                    <h2
-                        id="services-heading"
-                        className="mt-3! text-4xl leading-tight font-bold tracking-[-0.035em] text-white sm:text-5xl"
-                    >
-                        Stil u svakom detalju.
-                    </h2>
-
-                    <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-white/60 sm:text-lg">
-                        Precizno šišanje, uređivanje brade i stil koji ti odgovara.
-                    </p>
-                </div>
-
-                {/* Desktop composition */}
-                <div
-                    className="hidden items-center gap-5 lg:grid
-                    lg:grid-cols-[minmax(170px,1fr)_minmax(560px,672px)_minmax(170px,1fr)]
-                    xl:gap-7"
-                >
-                    {/* LEFT IMAGES */}
-                    <div className="flex h-[31rem] flex-col gap-5">
-                        <HaircutCard
-                            image={haircutImages[0].image}
-                            label={haircutImages[0].label}
-                            className="h-[58%]"
-                        />
-
-                        <HaircutCard
-                            image={haircutImages[1].image}
-                            label={haircutImages[1].label}
-                            className="ml-8 h-[42%]"
-                        />
-                    </div>
-
-                    {/* CENTER PRICE LIST */}
-                    <article
-                        className="relative mx-auto w-full max-w-2xl overflow-hidden rounded-2xl
-                        border border-white/10 bg-white/[0.035]
-                        p-6 shadow-[0_30px_80px_rgba(0,0,0,0.22)]
-                        backdrop-blur-sm xl:p-8"
-                    >
-                        {/* Tiny top highlight */}
-                        <div
-                            aria-hidden="true"
-                            className="absolute inset-x-12 top-0 h-px bg-linear-to-r
-                            from-transparent via-cyan-300/30 to-transparent"
-                        />
-
-                        {/* Card heading */}
-                        <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-5">
-                            <div>
-                                <h3 className="text-sm font-semibold uppercase tracking-[0.22em] text-white">
-                                    Cjenovnik
-                                </h3>
-
-                                <p className="mt-1 text-sm text-white/40">
-                                    Urban Barbershop
-                                </p>
-                            </div>
-
-                            <span
-                                aria-hidden="true"
-                                className="flex h-9 w-9 items-center justify-center rounded-full
-                                border border-cyan-300/20 bg-cyan-300/5"
-                            >
-                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
-                            </span>
+                    <article data-reveal style={delay(90)} className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+                        <div className="flex items-baseline justify-between gap-4 border-b border-white/10 pb-4">
+                            <h3 className="text-lg font-semibold tracking-tight text-white">Cjenovnik</h3>
+                            <p className="text-sm text-white/55">Urban Barbershop</p>
                         </div>
 
-                        {/* Prices */}
-                        <ul>
-                            {services.map((service, index) => (
-                                <li
-                                    key={service.name}
-                                    className={`group flex items-center gap-3 py-4 ${
-                                        index !== services.length - 1
-                                            ? "border-b border-white/[0.07]"
-                                            : ""
-                                    }`}
-                                >
-                                    <span
-                                        className="shrink-0 text-base font-medium text-white
-                                        transition-colors duration-200 group-hover:text-cyan-100"
+                        {/* Fixed-height placeholders while loading so the card doesn't jump when prices arrive. */}
+                        {status === "loading" && (
+                            <ul aria-hidden="true">
+                                {[0, 1, 2, 3, 4, 5].map((row) => (
+                                    <li key={row} className="flex items-center gap-4 border-b border-white/[0.06] py-3 last:border-0">
+                                        <span className="my-1 h-4 w-36 animate-pulse rounded-full bg-white/[0.07]" />
+                                        <span className="flex-1" />
+                                        <span className="h-4 w-14 animate-pulse rounded-full bg-white/[0.07]" />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+
+                        {status === "error" && (
+                            <p role="status" className="py-8 text-sm text-white/50">
+                                Cjenovnik trenutno nije dostupan. Pozovite nas za informacije.
+                            </p>
+                        )}
+
+                        {status === "ready" && (
+                            <ul className="data-in">
+                                {services.map((service) => (
+                                    <li
+                                        key={service.name}
+                                        className="flex items-center gap-3 border-b border-white/[0.06] py-3 last:border-0"
                                     >
-                                        {service.name}
-                                    </span>
+                                        <span className="min-w-0 text-sm font-medium text-white sm:text-base">{service.name}</span>
+                                        <span aria-hidden="true" className="mx-1 min-w-4 flex-1 border-b border-dotted border-white/15" />
+                                        <span className="shrink-0 text-sm font-semibold tabular-nums text-cyan-300 sm:text-base">{service.price}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
 
-                                    <span
-                                        aria-hidden="true"
-                                        className="mx-1 flex-1 border-b border-dotted border-white/15
-                                        transition-colors duration-200 group-hover:border-cyan-300/20"
-                                    />
-
-                                    <span className="shrink-0 text-base font-semibold text-cyan-300">
-                                        {service.price}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-
-                        {/* CTA */}
-                        <div className="mt-5 flex items-center justify-between gap-4 border-t border-white/10 pt-6">
-                            <p className="text-sm text-white/45">
-                                Spreman za svoj novi stil?
-                            </p>
-
-                            <Link
-                                to="/book"
-                                className="group inline-flex items-center gap-2 rounded-full bg-cyan-400
-                                px-5 py-2.5 text-sm font-semibold text-[#071c33]
-                                transition-all duration-200 ease-out
-                                hover:bg-cyan-300
-                                hover:shadow-[0_0_30px_rgba(34,211,238,0.12)]
-                                focus-visible:outline-2 focus-visible:outline-offset-4
-                                focus-visible:outline-cyan-300"
-                            >
+                        <div className="mt-4 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
+                            <p className="text-sm text-white/60">Spremni za svoj novi stil?</p>
+                            <Link to="/book" className={primaryButton}>
                                 Zakaži termin
-
-                                <span
-                                    aria-hidden="true"
-                                    className="transition-transform duration-200 ease-out
-                                    group-hover:translate-x-1
-                                    motion-reduce:transition-none
-                                    motion-reduce:group-hover:translate-x-0"
-                                >
-                                    →
-                                </span>
+                                <ArrowRight aria-hidden="true" className={`size-4 ${arrowNudge}`} />
                             </Link>
                         </div>
                     </article>
-
-                    {/* RIGHT IMAGES */}
-                    <div className="flex h-[31rem] flex-col gap-5">
-                        <HaircutCard
-                            image={haircutImages[2].image}
-                            label={haircutImages[2].label}
-                            className="mr-8 h-[42%]"
-                        />
-
-                        <HaircutCard
-                            image={haircutImages[3].image}
-                            label={haircutImages[3].label}
-                            className="h-[58%]"
-                        />
-                    </div>
                 </div>
 
-                {/* MOBILE / TABLET */}
-                <div className="lg:hidden">
-                    {/* Images */}
-                    <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4">
-                        {haircutImages.map((item, index) => (
-                            <HaircutCard
-                                key={`${item.label}-${index}`}
-                                image={item.image}
-                                label={item.label}
-                                className="aspect-[4/5]"
-                            />
-                        ))}
+                {/* Two offset columns on phones and laptops; a single row of four on tablets. */}
+                <div className="grid grid-cols-2 gap-3 self-center sm:max-lg:grid-cols-4 lg:col-span-5">
+                    <div className="flex flex-col gap-3 sm:max-lg:contents">
+                        <HaircutCard index={0} image={haircutImages[0]} className="aspect-4/5" />
+                        <HaircutCard index={2} image={haircutImages[1]} className="aspect-square sm:max-lg:aspect-4/5" />
                     </div>
-
-                    {/* Price list */}
-                    <article
-                        className="mx-auto max-w-2xl rounded-2xl border border-white/10
-                        bg-white/[0.035] p-5
-                        shadow-[0_20px_60px_rgba(0,0,0,0.18)]
-                        sm:p-7"
-                    >
-                        <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-5">
-                            <div>
-                                <h3 className="text-sm font-semibold uppercase tracking-[0.22em] text-white">
-                                    Cjenovnik
-                                </h3>
-
-                                <p className="mt-1 text-sm text-white/40">
-                                    Urban Barbershop
-                                </p>
-                            </div>
-
-                            <span
-                                aria-hidden="true"
-                                className="flex h-9 w-9 items-center justify-center rounded-full
-                                border border-cyan-300/20 bg-cyan-300/5"
-                            >
-                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
-                            </span>
-                        </div>
-
-                        <ul>
-                            {services.map((service, index) => (
-                                <li
-                                    key={service.name}
-                                    className={`flex items-center gap-2 py-3.5 sm:gap-3 sm:py-4 ${
-                                        index !== services.length - 1
-                                            ? "border-b border-white/[0.07]"
-                                            : ""
-                                    }`}
-                                >
-                                    <span className="min-w-0 text-left text-sm font-medium text-white sm:text-base">
-                                        {service.name}
-                                    </span>
-
-                                    <span
-                                        aria-hidden="true"
-                                        className="mx-1 min-w-4 flex-1 border-b border-dotted border-white/15"
-                                    />
-
-                                    <span className="shrink-0 text-sm font-semibold text-cyan-300 sm:text-base">
-                                        {service.price}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-
-                        <div className="mt-5 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-5 sm:flex-row">
-                            <p className="text-center text-sm text-white/45 sm:text-left">
-                                Spreman za svoj novi stil?
-                            </p>
-
-                            <Link
-                                to="/book"
-                                className="group inline-flex items-center gap-2 rounded-full bg-cyan-400
-                                px-5 py-2.5 text-sm font-semibold text-[#071c33]
-                                transition-colors duration-200 hover:bg-cyan-300"
-                            >
-                                Zakaži termin
-                                <span
-                                    aria-hidden="true"
-                                    className="transition-transform duration-200 group-hover:translate-x-1"
-                                >
-                                    →
-                                </span>
-                            </Link>
-                        </div>
-                    </article>
+                    <div className="flex flex-col gap-3 pt-8 sm:max-lg:contents">
+                        <HaircutCard index={1} image={haircutImages[2]} className="aspect-square sm:max-lg:aspect-4/5" />
+                        <HaircutCard index={3} image={haircutImages[3]} className="aspect-4/5" />
+                    </div>
                 </div>
             </div>
         </section>

@@ -24,7 +24,7 @@ The interface is in Bosnian, because the app is built for a shop in Bosnia and H
 - Cancel appointments with a reason the customer sees
 - Block days off, holidays and breaks, and set regular weekly hours
 - See customer cancellations they haven't acknowledged yet
-- The dashboard refreshes every 60 seconds while it is visible
+- The dashboard refreshes every 60 seconds, in a background tab too, so the tab title can announce new requests
 
 **Shop rules (enforced by the server)**
 - Slots every 30 minutes, 10:00–19:30, in the shop's time zone (`Europe/Sarajevo`), whatever the visitor's own time zone
@@ -39,7 +39,7 @@ The interface is in Bosnian, because the app is built for a shop in Bosnia and H
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, React Router 7, React Compiler, Motion, Mapbox GL |
 | Backend | Node.js 24, Express 5, TypeScript (ESM), Zod |
 | Database | PostgreSQL, Prisma 6 |
-| Testing | `node:test` (backend and frontend logic) |
+| Testing | `node:test` (backend), Vitest + React Testing Library (frontend), Playwright (end-to-end) |
 | Hosting | Render (static site + web service), Supabase (PostgreSQL) |
 
 ## Architecture
@@ -95,7 +95,7 @@ Other rules need locks too: the 3-active-bookings limit (per-user lock), and tim
 All shop rules (opening hours, closed days, "today", the booking horizon) are computed in `Europe/Sarajevo`, on both the server and the client, never in the browser's own zone. A visitor abroad sees the same slots as a local one, and daylight-saving changes don't shift appointments. These rules are unit tested, DST transitions included.
 
 ### The server owns the rules
-Services, the booking horizon, the active-booking limit, the cancellation cutoff and closed days are defined once on the backend and served to the frontend (`/api/services`, `/api/booking-rules`). The UI never hardcodes a rule the server enforces.
+Services, the booking horizon, the active-booking limit, the cancellation cutoff and closed days are defined once on the backend and served to the frontend (`/api/services`, `/api/booking-rules`). The UI keeps fallbacks for when they haven't loaded yet, and its own copy of the 10:00–19:30 slot grid; the server checks every rule either way.
 
 ### Lazy state transitions instead of cron jobs
 Unanswered requests become `EXPIRED` the next time anyone reads them, with one indexed `UPDATE`. Cancellations and decisions are single conditional updates (`WHERE status IN (…) AND startsAt >= …`), so a customer cancelling and a barber deciding at the same moment can't overwrite each other.

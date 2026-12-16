@@ -218,6 +218,12 @@ export default function BarberDashboard() {
     }
   }
 
+  async function handleLogout() {
+    setError("");
+    if (await logout()) navigate("/account");
+    else setError("Odjava nije uspjela, još ste prijavljeni. Pokušajte ponovo.");
+  }
+
   async function markCancellationsSeen() {
     const ids = cancellations.map((item) => item.id);
     setMarkingSeen(true);
@@ -293,7 +299,7 @@ export default function BarberDashboard() {
               </button>
               <button
                 type="button"
-                onClick={() => { void logout().finally(() => navigate("/account")); }}
+                onClick={() => void handleLogout()}
                 aria-label="Odjava"
                 title="Odjava"
                 className={`${ghostButton} w-11 px-0! sm:w-auto sm:px-5!`}

@@ -15,6 +15,10 @@ test("registration rejects an invalid email", () => {
   assert.equal(registerSchema.safeParse({ ...valid, email: "not-an-email", password: "123456" }).success, false);
 });
 
+test("an email is trimmed and lowercased before it is checked", () => {
+  assert.equal(registerSchema.safeParse({ ...valid, email: " Sam@Example.com ", password: "123456" }).data?.email, "sam@example.com");
+});
+
 test("registration rejects a fake phone number and stores a normalized one", () => {
   assert.equal(registerSchema.safeParse({ ...valid, phone: "123456", password: "123456" }).success, false);
   assert.equal(registerSchema.safeParse({ ...valid, phone: "+387 61 123 456", password: "123456" }).data?.phone, "+38761123456");
